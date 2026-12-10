@@ -29,8 +29,9 @@ public class Db extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db, int oldV, int newV) {}
 
     public static class Row {
-        public long id; public String title; public String url;
-        public Row(long id, String t, String u) { this.id = id; title = t; url = u; }
+        public long id; public String title; public String url; public long ts; // 1.0.6: ts de nhom lich su theo ngay + hien gio
+        public Row(long id, String t, String u) { this(id, t, u, 0); }
+        public Row(long id, String t, String u, long ts) { this.id = id; title = t; url = u; this.ts = ts; }
     }
 
     public void addBookmark(String title, String url) {
@@ -55,8 +56,8 @@ public class Db extends SQLiteOpenHelper {
 
     public List<Row> listBookmarks() {
         List<Row> out = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT _id,title,url FROM bookmarks ORDER BY ts DESC", null);
-        while (c.moveToNext()) out.add(new Row(c.getLong(0), c.getString(1), c.getString(2)));
+        Cursor c = getReadableDatabase().rawQuery("SELECT _id,title,url,ts FROM bookmarks ORDER BY ts DESC", null);
+        while (c.moveToNext()) out.add(new Row(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3)));
         c.close();
         return out;
     }
@@ -77,10 +78,16 @@ public class Db extends SQLiteOpenHelper {
 
     public List<Row> listHistory() {
         List<Row> out = new ArrayList<>();
-        Cursor c = getReadableDatabase().rawQuery("SELECT _id,title,url FROM history ORDER BY ts DESC LIMIT 200", null);
-        while (c.moveToNext()) out.add(new Row(c.getLong(0), c.getString(1), c.getString(2)));
+        Cursor c = getReadableDatabase().rawQuery("SELECT _id,title,url,ts FROM history ORDER BY ts DESC LIMIT 200", null);
+        while (c.moveToNext()) out.add(new Row(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3)));
         c.close();
         return out;
+    }
+
+    // 1.0.6: xoa 1 muc lich su (bam giu tren man Lich su) — truoc day chi co
+    // clearHistory() xoa het, khong xoa le duoc.
+    public void delHistory(long id) {
+        getWritableDatabase().delete("history", "_id=?", new String[]{String.valueOf(id)});
     }
 
     public void clearHistory() {

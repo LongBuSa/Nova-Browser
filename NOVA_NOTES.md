@@ -1098,3 +1098,120 @@ branding LongBuSa / Telegram @longbusa giữ nguyên.
 - Snapshot GitHub (`~/workspace/builds/nova_snapshot_paths`) đã cập nhật
   khớp bộ source 1.0.4 — **CHƯA PUSH** (đẩy lên `LongBuSa/Nova-Browser`
   để lượt sau làm).
+
+## 1.0.6 (2026-12-11) — Bỏ dock ở trang chủ, làm lại Giới thiệu / Cài đặt / Lịch sử theo theme Navy + Gold
+
+VXNQR gửi 3 ảnh chụp màn hình máy thật sau khi test 1.0.5 và chê 3 chỗ:
+dock dưới đáy trang chủ che mất chân trang + chữ hint bị cắt, hộp thoại
+Giới thiệu và Cài đặt trắng/xám đơn sơ không theo theme. Thêm 1 màn nữa
+VXNQR báo sau đó: Lịch sử truy cập cũng xấu, làm lại cùng đợt.
+
+| Hạng mục | Giá trị |
+|---|---|
+| APK release | **133.949 byte** (~131 KB, vẫn ≤ 1 MB — 12,8% ngân sách) |
+| SHA-256 | `33350ce503dd064f212c38dc8fb64aceb793c2fce5911ef713d3be0f71ad37fc` |
+| Version | 1.0.6 (versionCode 7) |
+| Kiểm chứng | aapt2 badging `vn.vxnqr.nova` v7/1.0.6, apksigner v2/v3 true, 1 signer, testzip OK, 40 entries; dex chứa `nova://tabs`, `nova://menu`, `updateChromeForPage`, `showHistoryDialog`, `delHistory`, `Hôm nay`, `Hôm qua`; resources.arsc chứa "Xóa tất cả", "Phiên bản", "Trang web"; dex KHÔNG còn `about_text` cứng "Nova Browser 1.0.4" |
+| Trạng thái test | **Chưa test trên máy thật** (không có thiết bị/emulator) |
+
+### 1. Dock ở trang chủ — bỏ hẳn, không che chân trang nữa
+
+- **Nguyên nhân:** trang chủ `about:home` đã có ô tìm kiếm lớn ở giữa
+  (1.0.5) nên dock dưới đáy là thừa; dock nổi đè lên đáy WebView nên che
+  mất chân trang "Nova Browser 1.0.5 — Nhà phát triển: LongBuSa", và ô tìm
+  kiếm trong dock hẹp (dock trừ 2 nút 56dp 2 đầu) nên hint bị cắt thành
+  "Tìm kiếm ...ịa chỉ web" (ảnh 1). VXNQR: "cái thanh tìm kiếm ở dưới khỏi
+  cần đi, nhìn vướng quá".
+- **Sửa:** `updateChromeForPage()` — khi tab hiện tại là `about:home` thì
+  ẩn dock (`View.GONE`, hủy animation cuộn); sang trang khác thì hiện lại
+  (trừ khi đang bị ẩn do cuộn). Gọi ở `onPageStarted`, `onPageFinished`
+  (tab hiện tại) và `switchTab`; `applyDock(true)` và listener bàn phím và
+  `onPictureInPictureModeChanged` đều tôn trọng cờ mới `dockHiddenByHome`.
+  Chế độ Classic không đổi (layout LinearLayout, thanh công cụ không đè
+  lên nội dung nên chân trang không bị che).
+- **Vẫn mở được Tab/Menu ở trang chủ:** trang chủ thêm 2 nút tròn nhỏ ở
+  góc trên-phải (icon tab xếp chồng + icon menu 3 gạch, nền surface bo
+  tròn, viền gold mờ), bấm gọi link nội bộ mới `nova://tabs` /
+  `nova://menu` (xử lý trong `shouldOverrideUrlLoading`, cùng cơ chế với
+  `nova://search` đã có): mở màn chuyển tab / menu sheet (dock) hoặc
+  PopupMenu (Classic). Ô tìm kiếm giữa trang chủ vẫn mở màn tìm kiếm.
+
+### 2. Hộp thoại Giới thiệu — làm lại theo theme
+
+- Trước: nền trắng, nút "MỞ TELEGRAM @LONGBUSA" xám đơn sơ, nút "ĐÓNG"
+  vàng, tiêu đề mặc định; `about_text` ghi cứng "Nova Browser 1.0.4"
+  trong khi app đã 1.0.5 (ảnh 2).
+- Sau: nền = màu nền theme (navy sâu tối / ngà sáng, bo tròn 20dp),
+  tiêu đề "Giới thiệu" vàng gold, logo "Nova" gold + "Browser" màu chữ
+  theme 26sp in đậm căn giữa, dòng "Phiên bản 1.0.6" lấy động từ `VERSION`
+  (không ghi cứng nữa), đường kẻ gold mờ, mô tả + nhà phát triển màu chữ
+  theme, nút Telegram pill gradient vàng chữ navy đậm full-width, nút
+  "Đóng" chữ gold không viết hoa.
+
+### 3. Hộp thoại Cài đặt — làm lại theo theme, hết chữ hoa, hết ngắt dòng
+
+- Trước: nền trắng, mỗi mục là 1 nút xám chữ HOA ("CÔNG CỤ TÌM KIẾM:
+  GOOGLE"), 2 mục dài bị ngắt 2 dòng ("VỊ TRÍ THANH ĐỊA CHỈ: TRONG DOCK
+  (DƯỚI ĐÁY)", "TRANG CHỦ: HTTPS://WWW.GOOGLE.COM") (ảnh 3).
+- Sau: nền theme bo tròn 20dp, tiêu đề vàng gold; mỗi mục là 1 thẻ
+  (surface + viền gold mờ, bo 12dp): nhãn trái màu chữ theme + giá trị
+  phải màu accent + dấu "›", tất cả 1 dòng có "..." (giá trị tối đa 55%
+  chiều rộng màn hình — "Trong dock (dưới đáy)" và URL trang chủ không
+  còn ngắt dòng); checkbox thành hàng thẻ với ô tick tint vàng gold
+  (bấm cả hàng để đổi); tiêu đề mục ("Giao diện", "Trang web", "Nhà phát
+  triển") vàng gold in đậm 14sp, chữ thường; nút Telegram pill gradient
+  vàng; nút "Đóng" chữ gold không viết hoa.
+- Các hộp chọn trong Cài đặt (10 hộp: công cụ tìm kiếm, giao diện, màu
+  nhấn, kiểu thanh, vị trí địa chỉ, kiểu nút, kiểu tab, cỡ chữ, nền trang
+  chủ, mật độ) cũng làm lại bằng `showPickerDialog()` chung: nền theme,
+  mỗi lựa chọn 1 dòng, mục đang chọn có dấu "✓" vàng + nền surface.
+  Hộp nhập trang chủ: EditText nền surface bo tròn, chữ/hint theo theme.
+- Hành vi giữ nguyên 100%: cùng key SharedPreferences, cùng logic
+  recreate/áp ngay/tải lại trang chủ; chỉ đổi giao diện.
+
+### 4. Màn Lịch sử — làm lại theo theme, nhóm theo ngày
+
+- Trước: `AlertDialog` + `ListView` `simple_list_item_1` (nền trắng, 1
+  dòng tiêu đề + 1 dòng URL), không nhóm ngày, không giờ, không xóa lẻ
+  cho lịch sử (bấm giữ không làm gì), nút "Xóa hết" xóa luôn không hỏi.
+- Sau (`showHistoryDialog()`, thay `showRowList` cho lịch sử; dấu trang
+  vẫn dùng `showRowList` cũ):
+  - Nền theme bo tròn 20dp, tiêu đề "Lịch sử" vàng gold; ẩn danh vẫn
+    đen tuyền qua cùng helper theme (và vẫn chặn xem lịch sử ở ẩn danh
+    như quy tắc cách ly 1.0.3 — toast "Tab ẩn danh không xem lịch sử").
+  - Nhóm theo ngày: "Hôm nay", "Hôm qua", ngày cụ thể `dd/MM/yyyy`
+    (tiêu đề mục vàng gold); mỗi dòng là 1 thẻ: ô icon tròn chữ cái đầu
+    của host (favicon không được lưu trong Db nên dùng chữ cái — vẫn
+    nhận diện được trang ngay) + tiêu đề 15sp + URL 12sp màu hint +
+    giờ truy cập `HH:mm` bên phải.
+  - Bấm dòng mở lại trang; bấm giữ hỏi xác nhận rồi xóa 1 mục
+    (`Db.delHistory(id)` mới); nút "Xóa tất cả" pill vàng gold, hỏi xác
+    nhận rồi mới `clearHistory()`; đầu màn hiện số mục ("12 trang").
+  - Trống: icon lịch sử 64dp màu hint + chữ "Chưa có lịch sử" căn giữa.
+- `Db.Row` thêm trường `ts`; `listHistory()`/`listBookmarks()` giờ
+  `SELECT ... ts` để nhóm ngày + hiện giờ (dữ liệu cũ đã có `ts` trong
+  bảng nên nhóm được ngay, không cần migrate).
+
+### Helper dùng chung (cho cả 3 màn + dialog sau này)
+
+- `dp(float)`, `roundedBgStroke(...)`, `dialogTitleView(...)`,
+  `styleThemedDialog(AlertDialog)` (nền cửa sổ theme bo 20dp + nút màu
+  accent, chữ thường), `showPickerDialog(...)`,
+  `settingRowCard()` / `addSettingRow()` / `addSettingCheckRow()` /
+  `addSectionTitle()`. Các dialog khác (userscript, mật khẩu, cookie...)
+  chưa đổi — vẫn dùng dialog hệ thống, làm sau nếu VXNQR yêu cầu.
+
+### File thay đổi (so với 1.0.5)
+
+- Sửa: `src/vn/vxnqr/nova/MainActivity.java` (VERSION 1.0.6, ẩn dock ở
+  trang chủ + `nova://tabs`/`nova://menu`, helper dialog theme, viết lại
+  `showSettings`/`showAbout`, màn Lịch sử mới),
+  `src/vn/vxnqr/nova/Db.java` (Row.ts, `delHistory`),
+  `res/values/strings.xml` (`about_text` bỏ version cứng, thêm
+  `about_version`, `web_section`, `clear_all`, `history_count`,
+  `history_clear_confirm`, `history_delete_title`),
+  `build.sh` (versionCode 7, versionName 1.0.6),
+  `README.md` (1.0.6, 133.949 byte).
+- Snapshot GitHub (`~/workspace/builds/nova_snapshot_paths`) khớp bộ
+  source 1.0.6 (53 file, không thêm file mới) — **CHƯA PUSH** (đẩy lên
+  `LongBuSa/Nova-Browser` để lượt sau làm).

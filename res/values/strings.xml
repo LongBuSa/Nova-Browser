@@ -62,7 +62,8 @@
     <string name="developer">Nhà phát triển</string>
     <string name="developer_name">LongBuSa</string>
     <string name="developer_telegram">Telegram: @longbusa</string>
-    <string name="about_text">Nova Browser 1.0.4\nTrình duyệt Android siêu nhẹ, không thư viện ngoài, chạy bằng WebView hệ thống.\n\nNhà phát triển: LongBuSa\nTelegram: @longbusa</string>
+    <string name="about_text">Trình duyệt Android siêu nhẹ, không thư viện ngoài, chạy bằng WebView hệ thống.\n\nNhà phát triển: LongBuSa\nTelegram: @longbusa</string>
+    <string name="about_version">Phiên bản %1$s</string>
     <string name="open_telegram">Mở Telegram @longbusa</string>
     <string name="copied">Đã sao chép</string>
     <string name="saved">Đã lưu</string>
@@ -76,6 +77,11 @@
     <string name="bookmark_added">Đã thêm dấu trang</string>
     <string name="bookmark_removed">Đã xóa dấu trang</string>
     <string name="history_cleared">Đã xóa lịch sử</string>
+    <string name="history_count">%1$d trang</string>
+    <string name="history_clear_confirm">Xóa tất cả lịch sử duyệt web?</string>
+    <string name="history_delete_title">Xóa mục này?</string>
+    <string name="clear_all">Xóa tất cả</string>
+    <string name="web_section">Trang web</string>
     <string name="no_bookmarks">Chưa có dấu trang</string>
     <string name="no_history">Chưa có lịch sử</string>
     <string name="save_password_q">Lưu mật khẩu cho trang này?</string>

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nova Browser 1.0.5 — build khong Gradle: aapt2 + javac + d8 + zipalign + apksigner
+# Nova Browser 1.0.6 — build khong Gradle: aapt2 + javac + d8 + zipalign + apksigner
 # Nha phat trien: LongBuSa — Telegram: @longbusa
 # Yeu cau: JDK 21 (tools/jdk-21.0.13.1+2), android.jar API 34 (tools/android.jar),
 # build-tools android-14 (aapt2, d8, apksigner, zipalign).
@@ -10,7 +10,7 @@ JDK="tools/jdk-21.0.13.1+2"
 export PATH="$PWD/$JDK/bin:$PATH"
 BT="$HOME/workspace/builds/PTG_LongBusa_Cleaned/micubase/tools/android-14"
 ANDROID_JAR="tools/android.jar"
-OUT="NovaBrowser-v1.0.5.apk"
+OUT="NovaBrowser-v1.0.6.apk"
 KEYSTORE="nova-release.keystore"
 
 # 1. Icon launcher: file PNG la nhi phan nen khong day len GitHub qua snapshot;
@@ -48,7 +48,7 @@ rm -rf build && mkdir -p build/gen build/obj build/dex
   --manifest AndroidManifest.xml \
   --java build/gen \
   --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 6 --version-name 1.0.5 \
+  --version-code 7 --version-name 1.0.6 \
   build/res.zip
 
 # 4. Bien dich Java (khong thu vien ngoai, chi android.jar)

@@ -19,6 +19,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -28,6 +29,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Rational;
 import android.view.GestureDetector;
@@ -101,7 +103,7 @@ public class MainActivity extends Activity {
     private static final int REQ_SCAN_QR = 1001;
     private static final int REQ_STORAGE = 1002;
     private static final int REQ_IMPORT_SCRIPT = 1003;
-    private static final String VERSION = "1.0.5";
+    private static final String VERSION = "1.0.6";
     private static final String UPDATE_URL = "https://api.github.com/repos/LongBuSa/Nova-Browser/releases/latest"; // 1.0.4: repo that co gach ngang (LongBuSa/Nova-Browser) — truoc day thieu gach ngang nen OTA 404
 
     private static final String DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
@@ -142,6 +144,7 @@ public class MainActivity extends Activity {
     private ListView searchSuggestList, searchHistoryList;
     private LinearLayout searchQuickRow;
     private boolean dockHidden = false; // dock dang an do cuon xuong
+    private boolean dockHiddenByHome = false; // 1.0.6: dock dang an vi o trang chu
     private Dialog tabSwitcherDialog = null; // 1.0.4: de dong tu onBackPressed
 
     private final List<Tab> tabs = new ArrayList<>();
@@ -412,9 +415,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    // 1.0.6: trang chu about:home da co o tim kiem lon o giua + nut Tab/Menu
+    // o goc tren-phai — dock duoi day la thua, lai che chan trang va chu hint
+    // trong o tim kiem cua dock bi cat ("Tim kiem ...ia chi web"). An dock
+    // khi o trang chu, hien lai khi sang trang khac.
+    private boolean isHomePage() {
+        Tab t = cur();
+        return t != null && "about:home".equals(t.url);
+    }
+
+    private void updateChromeForPage() {
+        if (dockView == null) return;
+        if (isHomePage()) {
+            if (!dockHiddenByHome) {
+                dockHiddenByHome = true;
+                dockView.animate().cancel();
+                dockView.setVisibility(View.GONE);
+            }
+        } else if (dockHiddenByHome) {
+            dockHiddenByHome = false;
+            if (!dockHidden) {
+                dockView.setVisibility(View.VISIBLE);
+                dockView.setAlpha(1f);
+                dockView.setTranslationY(0f);
+            }
+        }
+    }
+
     // An/hien dock khi cuon trang (chi che do dock). 200ms, tat khi ui_anim=false.
     private void applyDock(boolean show) {
         if (dockView == null) return;
+        if (show && isHomePage()) return; // 1.0.6: trang chu khong hien dock
         dockHidden = !show;
         if (!prefAnim()) {
             dockView.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -501,7 +532,23 @@ public class MainActivity extends Activity {
         h.append(sub).append(";text-align:center}");
         h.append(".tg{display:inline-block;margin-top:12px;padding:12px 24px;border-radius:24px;");
         h.append("background:linear-gradient(90deg,#E3C98F,#9A7B2D);color:#14213D;");
-        h.append("font-weight:bold;font-size:15px;text-decoration:none}</style></head><body>");
+        h.append("font-weight:bold;font-size:15px;text-decoration:none}");
+        // 1.0.6: dock duoi day bi an o trang chu (che chan trang, chu hint bi
+        // cat) nen trang chu tu co 2 nut nho o goc tren-phai: Tab va Menu.
+        h.append(".topbar{position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:10}");
+        h.append(".tbtn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;");
+        h.append("border-radius:20px;background:").append(boxBg);
+        h.append(";border:1px solid #40C6A15B;text-decoration:none}</style></head><body>");
+        h.append("<div class='topbar'>");
+        h.append("<a class='tbtn' href='nova://tabs'>");
+        h.append("<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='");
+        h.append(sub).append("' stroke-width='2'><rect x='8' y='8' width='12' height='12' rx='2'/>");
+        h.append("<path d='M4 16V6a2 2 0 0 1 2-2h10'/></svg></a>");
+        h.append("<a class='tbtn' href='nova://menu'>");
+        h.append("<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='");
+        h.append(sub).append("' stroke-width='2'><line x1='4' y1='7' x2='20' y2='7'/>");
+        h.append("<line x1='4' y1='12' x2='20' y2='12'/><line x1='4' y1='17' x2='20' y2='17'/></svg></a>");
+        h.append("</div>");
         h.append("<div class='main'><h1><span class='gold'>Nova</span> Browser</h1>");
         if (isIncognito()) {
             h.append("<p>Chế độ ẩn danh — không lưu lịch sử, cookie hay dữ liệu form</p>");
@@ -695,7 +742,8 @@ public class MainActivity extends Activity {
                         int screenH = rootView.getRootView().getHeight();
                         boolean kbOpen = screenH > 0 && (screenH - r.bottom) > screenH * 0.15;
                         if (dockView != null) {
-                            dockView.setVisibility(kbOpen ? View.GONE : (dockHidden ? View.GONE : View.VISIBLE));
+                            // 1.0.6: ban phim mo, cuon an, hoac o trang chu -> an dock.
+                            dockView.setVisibility(kbOpen || dockHidden || dockHiddenByHome ? View.GONE : View.VISIBLE);
                         }
                     }
                 });
@@ -859,6 +907,7 @@ public class MainActivity extends Activity {
         hideSuggestLists(); // bug #2: doi tab khong duoc mo dropdown
         updateTabCount();
         applyThemeColor(t);
+        updateChromeForPage(); // 1.0.6: doi sang tab trang chu thi an dock
     }
 
     private void closeTab(int idx) {
@@ -1054,6 +1103,16 @@ public class MainActivity extends Activity {
                     openSearchScreen();
                     return true;
                 }
+                // 1.0.6: 2 nut goc tren-phai cua trang chu (dock da an o trang chu).
+                if ("nova://tabs".equals(url)) {
+                    showTabSwitcher();
+                    return true;
+                }
+                if ("nova://menu".equals(url)) {
+                    if (isDockMode()) openMenuSheet();
+                    else showMenu(findViewById(R.id.root));
+                    return true;
+                }
                 if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("about:")
                         || url.startsWith("view-source:") || url.startsWith("data:")) {
                     return false; // de WebView tu tai
@@ -1125,6 +1184,7 @@ public class MainActivity extends Activity {
                     setUrlText(url);
                     progressBar.setVisibility(View.VISIBLE);
                     hideSuggestLists(); // bug #2
+                    updateChromeForPage(); // 1.0.6: ve trang chu thi an dock
                 }
                 // Userscript document-start KHONG chay o day nua (1.0.2, bug #79):
                 // onPageStarted qua muon, JS co the chay trong context cua trang cu.
@@ -1174,6 +1234,7 @@ public class MainActivity extends Activity {
                     progressBar.setVisibility(View.GONE);
                     pullRefresh.setRefreshing(false);
                     applyThemeColor(tab);
+                    updateChromeForPage(); // 1.0.6: trang chu thi an dock
                 }
                 if (!isIncognito() && !url.startsWith("about:") && !url.startsWith("view-source:")) {
                     // Bug #50 (v1.0.0): ghi SQLite tren UI thread moi lan tai xong gay giat.
@@ -2135,13 +2196,198 @@ public class MainActivity extends Activity {
     private void showHistory() {
         // 1.0.3 (bug #117): nhu dau trang — tu an danh mo "Lich su" se thay
         // toan bo lich su tab thuong, nut "Xoa het" con xoa sach lich su
-        // thuong. Chan han.
+        // thuong. Chan han. Quy tac cach ly giu nguyen o 1.0.6 (an danh khong
+        // xem duoc lich su, man lich su cung khong bao gio ghi lich su an danh).
         if (isIncognito()) {
             Toast.makeText(this, R.string.incognito_no_history, Toast.LENGTH_SHORT).show();
             return;
         }
+        showHistoryDialog();
+    }
+
+    // 1.0.6: man Lich su thiet ke lai theo theme Navy + Gold / Arc Dock —
+    // truoc day la AlertDialog + ListView simple_list_item_1 (nen trang, chu
+    // den, khong nhom ngay, khong gio, khong xoa le, nut "Xoa het" khong hoi
+    // xac nhan). Gio: nen theme, nhom theo ngay (Hom nay / Hom qua /
+    // dd/MM/yyyy), moi dong co o icon chu cai dau cua host + tieu de + URL
+    // nho mau hint + gio truy cap; bam mo lai trang, bam giu xoa 1 muc (co
+    // xac nhan), nut "Xoa tat ca" pill vang gold (co xac nhan); trong thi
+    // hien icon + "Chua co lich su".
+    private String historyDayLabel(long ts) {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(ts);
+        boolean sameDay = now.get(java.util.Calendar.YEAR) == c.get(java.util.Calendar.YEAR)
+                && now.get(java.util.Calendar.DAY_OF_YEAR) == c.get(java.util.Calendar.DAY_OF_YEAR);
+        if (sameDay) return "Hôm nay";
+        java.util.Calendar y = java.util.Calendar.getInstance();
+        y.add(java.util.Calendar.DAY_OF_YEAR, -1);
+        boolean yesterday = y.get(java.util.Calendar.YEAR) == c.get(java.util.Calendar.YEAR)
+                && y.get(java.util.Calendar.DAY_OF_YEAR) == c.get(java.util.Calendar.DAY_OF_YEAR);
+        if (yesterday) return "Hôm qua";
+        return new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(ts));
+    }
+
+    private String historyTimeLabel(long ts) {
+        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
+    }
+
+    private void showHistoryDialog() {
+        final AlertDialog[] holder = new AlertDialog[1];
         final List<Db.Row> rows = db.listHistory();
-        showRowList(getString(R.string.menu_history), rows, R.string.no_history, false);
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(dp(20), dp(8), dp(20), dp(8));
+        if (rows.isEmpty()) {
+            // Trang thai trong: icon lich su lon + chu, can giua.
+            ImageView iv = new ImageView(this);
+            iv.setImageResource(R.drawable.ic_history);
+            iv.setColorFilter(themeHintColor());
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(64), dp(64));
+            ip.gravity = Gravity.CENTER_HORIZONTAL;
+            ip.topMargin = dp(32);
+            lay.addView(iv, ip);
+            TextView tv = new TextView(this);
+            tv.setText(R.string.no_history);
+            tv.setTextSize(16f * prefFontScale());
+            tv.setTextColor(themeHintColor());
+            tv.setGravity(Gravity.CENTER);
+            tv.setPadding(0, dp(16), 0, dp(32));
+            lay.addView(tv);
+        } else {
+            // Hang dau: so muc (trai) + nut "Xoa tat ca" pill vang (phai).
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setPadding(dp(4), 0, dp(4), dp(12));
+            TextView count = new TextView(this);
+            count.setText(getString(R.string.history_count, rows.size()));
+            count.setTextSize(13f * prefFontScale());
+            count.setTextColor(themeHintColor());
+            head.addView(count, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button clearAll = new Button(this);
+            clearAll.setText(R.string.clear_all);
+            clearAll.setAllCaps(false);
+            clearAll.setTextSize(14f * prefFontScale());
+            clearAll.setTypeface(null, Typeface.BOLD);
+            clearAll.setTextColor(0xFF14213D);
+            clearAll.setBackgroundResource(R.drawable.bg_btn_gold);
+            clearAll.setPadding(dp(18), dp(8), dp(18), dp(8));
+            clearAll.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    AlertDialog confirm = new AlertDialog.Builder(MainActivity.this)
+                            .setCustomTitle(dialogTitleView(getString(R.string.clear_all)))
+                            .setMessage(R.string.history_clear_confirm)
+                            .setPositiveButton(R.string.clear_all, new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface d, int w) {
+                                    db.clearHistory();
+                                    Toast.makeText(MainActivity.this, R.string.history_cleared, Toast.LENGTH_SHORT).show();
+                                    if (holder[0] != null) holder[0].dismiss();
+                                }
+                            })
+                            .setNegativeButton(R.string.cancel, null).create();
+                    confirm.show();
+                    styleThemedDialog(confirm);
+                }
+            });
+            head.addView(clearAll);
+            lay.addView(head);
+            // Nhom theo ngay — rows da sap ts DESC tu Db.listHistory().
+            String curDay = null;
+            for (final Db.Row r : rows) {
+                String day = r.ts > 0 ? historyDayLabel(r.ts) : "Hôm nay";
+                if (!day.equals(curDay)) {
+                    curDay = day;
+                    addSectionTitle(lay, day);
+                }
+                lay.addView(historyRow(r, holder));
+            }
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(lay);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setCustomTitle(dialogTitleView(getString(R.string.menu_history)))
+                .setView(sv)
+                .setPositiveButton(R.string.close, null).create();
+        holder[0] = dlg;
+        dlg.show();
+        styleThemedDialog(dlg);
+    }
+
+    private LinearLayout historyRow(final Db.Row r, final AlertDialog[] holder) {
+        LinearLayout row = settingRowCard();
+        // O icon: chu cai dau cua host tren nen surface (favicon khong duoc
+        // luu trong Db nen dung chu cai — van nhan dien duoc trang ngay).
+        String host = Util.hostOf(r.url);
+        String letter = "?";
+        if (host != null && !host.isEmpty()) {
+            if (host.startsWith("www.")) host = host.substring(4);
+            letter = host.substring(0, 1).toUpperCase(Locale.getDefault());
+        }
+        TextView tile = new TextView(this);
+        tile.setText(letter);
+        tile.setTextSize(16f * prefFontScale());
+        tile.setTypeface(null, Typeface.BOLD);
+        tile.setTextColor(accentColor());
+        tile.setGravity(Gravity.CENTER);
+        GradientDrawable tg = new GradientDrawable();
+        tg.setShape(GradientDrawable.OVAL);
+        tg.setColor(isIncognito() ? 0xFF1A1A1A : (isLightTheme() ? 0xFFEFEAE0 : 0xFF24344F));
+        tile.setBackground(tg);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        tp.rightMargin = dp(12);
+        row.addView(tile, tp);
+        // Cot giua: tieu de (1 dong) + URL nho mau hint (1 dong).
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(this);
+        String t = (r.title == null || r.title.isEmpty()) ? r.url : r.title;
+        title.setText(t);
+        title.setTextSize(15f * prefFontScale());
+        title.setTextColor(themeTextColor());
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        mid.addView(title);
+        TextView url = new TextView(this);
+        url.setText(r.url);
+        url.setTextSize(12f * prefFontScale());
+        url.setTextColor(themeHintColor());
+        url.setSingleLine(true);
+        url.setEllipsize(TextUtils.TruncateAt.END);
+        mid.addView(url);
+        row.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // Gio truy cap (phai).
+        TextView time = new TextView(this);
+        time.setText(r.ts > 0 ? historyTimeLabel(r.ts) : "");
+        time.setTextSize(12f * prefFontScale());
+        time.setTextColor(themeHintColor());
+        time.setPadding(dp(8), 0, 0, 0);
+        row.addView(time);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (holder[0] != null) holder[0].dismiss();
+                navigate(r.url);
+            }
+        });
+        row.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                AlertDialog confirm = new AlertDialog.Builder(MainActivity.this)
+                        .setCustomTitle(dialogTitleView(getString(R.string.history_delete_title)))
+                        .setMessage(r.url)
+                        .setPositiveButton(R.string.delete, new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface d, int w) {
+                                db.delHistory(r.id);
+                                if (holder[0] != null) holder[0].dismiss();
+                                showHistoryDialog();
+                            }
+                        })
+                        .setNegativeButton(R.string.cancel, null).create();
+                confirm.show();
+                styleThemedDialog(confirm);
+                return true;
+            }
+        });
+        return row;
     }
 
     private void showRowList(String title, final List<Db.Row> rows, int emptyRes, final boolean isBookmark) {
@@ -2958,255 +3204,396 @@ public class MainActivity extends Activity {
     }
 
     // ================= Dialog: cai dat / gioi thieu =================
-    private void showSettings() {
-        ScrollView sv = new ScrollView(this);
+    // ================= 1.0.6: dialog theo theme Navy + Gold =================
+    // Hop thoai mac dinh cua he thong (nen trang + nut xam chu hoa) khong theo
+    // theme cua app — VXNQR che xau o anh chup 1.0.4/1.0.5. Tat ca dialog chinh
+    // (Cai dat, Gioi thieu, cac hop chon trong Cai dat) dung chung bo helper
+    // nay: nen = mau nen theme, bo tron 20dp, tieu de vang gold, nut mau accent,
+    // chu thuong (khong viet hoa toan bo).
+    private int dp(float v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private GradientDrawable roundedBgStroke(int color, float radiusDp, int strokeColor, float strokeDp) {
+        float d = getResources().getDisplayMetrics().density;
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setCornerRadius(radiusDp * d);
+        g.setColor(color);
+        g.setStroke((int) (strokeDp * d), strokeColor);
+        return g;
+    }
+
+    private TextView dialogTitleView(String title) {
+        TextView tv = new TextView(this);
+        tv.setText(title);
+        tv.setTextSize(20f);
+        tv.setTextColor(accentColor());
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setPadding(dp(24), dp(20), dp(24), dp(4));
+        return tv;
+    }
+
+    // Ap sau dlg.show(): nen cua so = nen theme bo tron, nut mac dinh mau
+    // accent + chu thuong (Button mac dinh viet hoa toan bo).
+    private void styleThemedDialog(AlertDialog dlg) {
+        if (dlg == null || dlg.getWindow() == null) return;
+        dlg.getWindow().setBackgroundDrawable(roundedBg(themeBgColor(), 20f));
+        int[] btns = {AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL};
+        for (int b : btns) {
+            Button btn = dlg.getButton(b);
+            if (btn != null) {
+                btn.setTextColor(accentColor());
+                btn.setAllCaps(false);
+            }
+        }
+    }
+
+    // Hop chon 1 gia tri theo theme: moi hang 1 dong, hang dang chon co dau
+    // ✓ vang + nen surface.
+    private interface PickListener { void onPick(int which); }
+
+    private void showPickerDialog(String title, String[] items, int checked, final PickListener l) {
+        final AlertDialog[] holder = new AlertDialog[1];
         LinearLayout lay = new LinearLayout(this);
         lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(40, 20, 40, 20);
+        lay.setPadding(dp(8), dp(8), dp(8), dp(8));
+        for (int i = 0; i < items.length; i++) {
+            final int idx = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(16), dp(13), dp(16), dp(13));
+            if (i == checked) row.setBackground(roundedBg(chromeSurfaceColor(), 12f));
+            TextView tv = new TextView(this);
+            tv.setText(items[i]);
+            tv.setTextSize(15f * prefFontScale());
+            tv.setTextColor(i == checked ? accentColor() : themeTextColor());
+            tv.setSingleLine(true);
+            tv.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            row.addView(tv, lp);
+            TextView check = new TextView(this);
+            check.setText(i == checked ? "✓" : "");
+            check.setTextColor(accentColor());
+            check.setTextSize(18f);
+            check.setPadding(dp(8), 0, 0, 0);
+            row.addView(check);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (holder[0] != null) holder[0].dismiss();
+                    l.onPick(idx);
+                }
+            });
+            lay.addView(row);
+        }
+        ScrollView sv = new ScrollView(this);
         sv.addView(lay);
-
-        addSettingButton(lay, getString(R.string.search_engine) + ": " + Util.ENGINES[prefEngine()],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.search_engine)
-                                .setSingleChoiceItems(Util.ENGINES, prefEngine(), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("engine", which).apply();
-                                        d.dismiss();
-                                        // Bug #56 (v1.0.0): truoc day mo dialog cai dat moi ma khong
-                                        // dong dialog cu -> 2 dialog chong nhau.
-                                        if (settingsDialog != null) settingsDialog.dismiss();
-                                        showSettings();
-                                    }
-                                }).show();
-                    }
-                });
-        final String[] themes = {getString(R.string.theme_system), getString(R.string.theme_light),
-                getString(R.string.theme_dark), getString(R.string.theme_amoled)};
-        addSettingButton(lay, getString(R.string.theme) + ": " + themes[prefs.getInt("theme", 0)],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.theme)
-                                .setSingleChoiceItems(themes, prefs.getInt("theme", 0), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("theme", which).apply();
-                                        d.dismiss();
-                                        applyThemeChange();
-                                    }
-                                }).show();
-                    }
-                });
-        final String[] accents = {"Vàng Gold", "Xanh Sapphire", "Ngọc Lục Bảo", "Đỏ Rượu Vang", "Tím Hoàng Gia", "Bạc Bạch Kim"};
-        addSettingButton(lay, getString(R.string.accent) + ": " + accents[prefs.getInt("accent", 0)],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.accent)
-                                .setSingleChoiceItems(accents, prefs.getInt("accent", 0), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("accent", which).apply();
-                                        d.dismiss();
-                                        applyThemeChange();
-                                    }
-                                }).show();
-                    }
-                });
-        // 1.0.4: muc Giao dien — 8 tuy chinh moi (dac ta §6). Kieu thanh /
-        // vi tri dia chi / kieu nut doi layout -> recreate (nhu theme/accent);
-        // kieu tab / co chu / nen trang chu / hieu ung / mat do ap ngay.
-        TextView uiTitle = new TextView(this);
-        uiTitle.setText("\n" + getString(R.string.ui_section));
-        uiTitle.setTextSize(16f * prefFontScale());
-        lay.addView(uiTitle);
-        final String[] barStyles = {getString(R.string.ui_bar_dock), getString(R.string.ui_bar_classic)};
-        addSettingButton(lay, getString(R.string.ui_bar_style) + ": " + barStyles[prefBarStyle()],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.ui_bar_style)
-                                .setSingleChoiceItems(barStyles, prefBarStyle(), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("ui_bar_style", which).apply();
-                                        d.dismiss();
-                                        applyThemeChange();
-                                    }
-                                }).show();
-                    }
-                });
-        final String[] addrPos = {getString(R.string.ui_address_bottom), getString(R.string.ui_address_top)};
-        addSettingButton(lay, getString(R.string.ui_address_pos) + ": " + addrPos[prefAddressPos()],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.ui_address_pos)
-                                .setSingleChoiceItems(addrPos, prefAddressPos(), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("ui_address_pos", which).apply();
-                                        d.dismiss();
-                                        applyThemeChange();
-                                    }
-                                }).show();
-                    }
-                });
-        final String[] shapes = {getString(R.string.ui_shape_pill), getString(R.string.ui_shape_rounded), getString(R.string.ui_shape_square)};
-        addSettingButton(lay, getString(R.string.ui_button_shape) + ": " + shapes[prefButtonShape()],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.ui_button_shape)
-                                .setSingleChoiceItems(shapes, prefButtonShape(), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("ui_button_shape", which).apply();
-                                        d.dismiss();
-                                        applyThemeChange();
-                                    }
-                                }).show();
-                    }
-                });
-        final String[] tabStyles = {getString(R.string.ui_tab_deck), getString(R.string.ui_tab_grid)};
-        addSettingButton(lay, getString(R.string.ui_tab_style) + ": " + tabStyles[prefTabStyle()],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.ui_tab_style)
-                                .setSingleChoiceItems(tabStyles, prefTabStyle(), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("ui_tab_style", which).apply();
-                                        d.dismiss();
-                                        if (settingsDialog != null) settingsDialog.dismiss();
-                                        showSettings();
-                                    }
-                                }).show();
-                    }
-                });
-        final String[] fontScales = {getString(R.string.ui_font_small), getString(R.string.ui_font_normal), getString(R.string.ui_font_large)};
-        final float[] fontScaleVals = {0.85f, 1.0f, 1.15f};
-        int curFont = prefFontScale() <= 0.9f ? 0 : prefFontScale() >= 1.1f ? 2 : 1;
-        addSettingButton(lay, getString(R.string.ui_font_scale) + ": " + fontScales[curFont],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        int cur = prefFontScale() <= 0.9f ? 0 : prefFontScale() >= 1.1f ? 2 : 1;
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.ui_font_scale)
-                                .setSingleChoiceItems(fontScales, cur, new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putFloat("ui_font_scale", fontScaleVals[which]).apply();
-                                        d.dismiss();
-                                        applyUiPrefs();
-                                        if (settingsDialog != null) settingsDialog.dismiss();
-                                        showSettings();
-                                    }
-                                }).show();
-                    }
-                });
-        final String[] homeBgs = {getString(R.string.ui_home_gradient), getString(R.string.ui_home_navy), getString(R.string.ui_home_ivory)};
-        addSettingButton(lay, getString(R.string.ui_home_bg) + ": " + homeBgs[prefHomeBg()],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.ui_home_bg)
-                                .setSingleChoiceItems(homeBgs, prefHomeBg(), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("ui_home_bg", which).apply();
-                                        d.dismiss();
-                                        Tab t = cur();
-                                        if (t != null && "about:home".equals(t.url)) loadInTab(t, "about:home");
-                                        if (settingsDialog != null) settingsDialog.dismiss();
-                                        showSettings();
-                                    }
-                                }).show();
-                    }
-                });
-        addSettingCheck(lay, R.string.ui_anim, "ui_anim", prefAnim(), null);
-        final String[] densities = {getString(R.string.ui_density_compact), getString(R.string.ui_density_comfort)};
-        addSettingButton(lay, getString(R.string.ui_density) + ": " + densities[prefDensity()],
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        new AlertDialog.Builder(MainActivity.this)
-                                .setTitle(R.string.ui_density)
-                                .setSingleChoiceItems(densities, prefDensity(), new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int which) {
-                                        prefs.edit().putInt("ui_density", which).apply();
-                                        d.dismiss();
-                                        applyUiPrefs();
-                                        if (settingsDialog != null) settingsDialog.dismiss();
-                                        showSettings();
-                                    }
-                                }).show();
-                    }
-                });
-        addSettingButton(lay, getString(R.string.homepage) + ": " + (prefHome().isEmpty() ? "Google" : prefHome()),
-                new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        final EditText et = new EditText(MainActivity.this);
-                        et.setText(prefHome());
-                        et.setHint("https://...");
-                        new AlertDialog.Builder(MainActivity.this).setTitle(R.string.homepage).setView(et)
-                                .setPositiveButton(R.string.save, new DialogInterface.OnClickListener() {
-                                    @Override public void onClick(DialogInterface d, int w) {
-                                        prefs.edit().putString("homepage", et.getText().toString().trim()).apply();
-                                    }
-                                })
-                                .setNegativeButton(R.string.cancel, null).show();
-                    }
-                });
-
-        addSettingCheck(lay, R.string.javascript, "javascript", prefJs(), new Runnable() {
-            @Override public void run() {
-                Tab t = cur();
-                if (t != null) t.wv.getSettings().setJavaScriptEnabled(prefJs());
-            }
-        });
-        addSettingCheck(lay, R.string.block_popup, "block_popup", prefBlockPopup(), null);
-        addSettingCheck(lay, R.string.bg_audio, "bg_audio", prefBgAudio(), null);
-        addSettingCheck(lay, R.string.pull_refresh, "pull_refresh", prefPullRefresh(), new Runnable() {
-            @Override public void run() { pullRefresh.setRefreshEnabled(prefPullRefresh()); }
-        });
-        addSettingCheck(lay, R.string.menu_adblock, "adblock", prefAdblock(), null);
-
-        // Muc nha phat trien
-        TextView devTitle = new TextView(this);
-        devTitle.setText("\n" + getString(R.string.developer));
-        devTitle.setTextSize(16);
-        lay.addView(devTitle);
-        TextView dev = new TextView(this);
-        dev.setText(getString(R.string.developer_name) + "\n" + getString(R.string.developer_telegram));
-        dev.setPadding(0, 8, 0, 8);
-        lay.addView(dev);
-        addSettingButton(lay, getString(R.string.open_telegram), new View.OnClickListener() {
-            @Override public void onClick(View v) { openTelegram(); }
-        });
-
-        settingsDialog = new AlertDialog.Builder(this).setTitle(R.string.menu_settings).setView(sv)
-                .setPositiveButton(R.string.close, null).create();
-        settingsDialog.show();
+        AlertDialog dlg = new AlertDialog.Builder(this).setCustomTitle(dialogTitleView(title)).setView(sv).create();
+        holder[0] = dlg;
+        dlg.show();
+        styleThemedDialog(dlg);
     }
 
-    private void addSettingButton(LinearLayout lay, String text, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(text);
-        // 1.0.5 (can chinh): nut cai dat cung co 15sp (theo tuy chinh co chu
-        // giao dien), cung chieu cao mac dinh cua Button nen cac hang deu nhau.
-        b.setTextSize(15f * prefFontScale());
-        b.setOnClickListener(l);
-        lay.addView(b);
+    // 1.0.6: hang cai dat theo theme — the surface + vien gold mo, nhan trai +
+    // gia tri phai (mau accent), moi thu 1 dong co "..." thay vi nut xam chu
+    // hoa bi ngat 2 dong nhu anh chup 1.0.4.
+    private LinearLayout settingRowCard() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(13), dp(16), dp(13));
+        row.setBackground(roundedBgStroke(chromeSurfaceColor(), 12f, isIncognito() ? 0xFF333333 : 0x40C6A15B, 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        row.setLayoutParams(lp);
+        return row;
     }
 
-    private void addSettingCheck(LinearLayout lay, int labelRes, final String key, boolean checked, final Runnable after) {
+    private void addSettingRow(LinearLayout lay, String label, String value, View.OnClickListener l) {
+        LinearLayout row = settingRowCard();
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(15f * prefFontScale());
+        tv.setTextColor(themeTextColor());
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        row.addView(tv, lp);
+        if (value != null) {
+            TextView vv = new TextView(this);
+            vv.setText(value);
+            vv.setTextSize(15f * prefFontScale());
+            vv.setTextColor(accentColor());
+            vv.setSingleLine(true);
+            vv.setEllipsize(TextUtils.TruncateAt.END);
+            vv.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.55f));
+            vv.setPadding(dp(12), 0, 0, 0);
+            row.addView(vv);
+        }
+        TextView chev = new TextView(this);
+        chev.setText("›");
+        chev.setTextSize(20f);
+        chev.setTextColor(themeHintColor());
+        chev.setPadding(dp(8), 0, 0, 0);
+        row.addView(chev);
+        row.setOnClickListener(l);
+        lay.addView(row);
+    }
+
+    private void addSettingCheckRow(LinearLayout lay, int labelRes, final String key, boolean checked, final Runnable after) {
+        LinearLayout row = settingRowCard();
+        TextView tv = new TextView(this);
+        tv.setText(labelRes);
+        tv.setTextSize(15f * prefFontScale());
+        tv.setTextColor(themeTextColor());
+        tv.setSingleLine(true);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        row.addView(tv, lp);
         final CheckBox cb = new CheckBox(this);
-        cb.setText(labelRes);
-        // 1.0.5 (can chinh): dong check cung co 15sp nhu nut cai dat.
-        cb.setTextSize(15f * prefFontScale());
         cb.setChecked(checked);
+        if (Build.VERSION.SDK_INT >= 21) {
+            cb.setButtonTintList(android.content.res.ColorStateList.valueOf(accentColor()));
+        }
         cb.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 prefs.edit().putBoolean(key, cb.isChecked()).apply();
                 if (after != null) after.run();
             }
         });
-        lay.addView(cb);
+        row.addView(cb);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { cb.performClick(); }
+        });
+        lay.addView(row);
+    }
+
+    private void addSectionTitle(LinearLayout lay, String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(14f);
+        tv.setTextColor(accentColor());
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setPadding(dp(4), dp(16), dp(4), dp(8));
+        lay.addView(tv);
+    }
+
+    private void showSettings() {
+        ScrollView sv = new ScrollView(this);
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(dp(20), dp(8), dp(20), dp(8));
+        sv.addView(lay);
+
+        addSettingRow(lay, getString(R.string.search_engine), Util.ENGINES[prefEngine()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.search_engine), Util.ENGINES, prefEngine(), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("engine", which).apply();
+                                if (settingsDialog != null) settingsDialog.dismiss();
+                                showSettings();
+                            }
+                        });
+                    }
+                });
+        final String[] themes = {getString(R.string.theme_system), getString(R.string.theme_light),
+                getString(R.string.theme_dark), getString(R.string.theme_amoled)};
+        addSettingRow(lay, getString(R.string.theme), themes[prefs.getInt("theme", 0)],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.theme), themes, prefs.getInt("theme", 0), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("theme", which).apply();
+                                applyThemeChange();
+                            }
+                        });
+                    }
+                });
+        final String[] accents = {"Vàng Gold", "Xanh Sapphire", "Ngọc Lục Bảo", "Đỏ Rượu Vang", "Tím Hoàng Gia", "Bạc Bạch Kim"};
+        addSettingRow(lay, getString(R.string.accent), accents[prefs.getInt("accent", 0)],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.accent), accents, prefs.getInt("accent", 0), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("accent", which).apply();
+                                applyThemeChange();
+                            }
+                        });
+                    }
+                });
+        // 1.0.4: muc Giao dien — 8 tuy chinh moi (dac ta §6). Kieu thanh /
+        // vi tri dia chi / kieu nut doi layout -> recreate (nhu theme/accent);
+        // kieu tab / co chu / nen trang chu / hieu ung / mat do ap ngay.
+        addSectionTitle(lay, getString(R.string.ui_section));
+        final String[] barStyles = {getString(R.string.ui_bar_dock), getString(R.string.ui_bar_classic)};
+        addSettingRow(lay, getString(R.string.ui_bar_style), barStyles[prefBarStyle()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.ui_bar_style), barStyles, prefBarStyle(), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("ui_bar_style", which).apply();
+                                applyThemeChange();
+                            }
+                        });
+                    }
+                });
+        final String[] addrPos = {getString(R.string.ui_address_bottom), getString(R.string.ui_address_top)};
+        addSettingRow(lay, getString(R.string.ui_address_pos), addrPos[prefAddressPos()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.ui_address_pos), addrPos, prefAddressPos(), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("ui_address_pos", which).apply();
+                                applyThemeChange();
+                            }
+                        });
+                    }
+                });
+        final String[] shapes = {getString(R.string.ui_shape_pill), getString(R.string.ui_shape_rounded), getString(R.string.ui_shape_square)};
+        addSettingRow(lay, getString(R.string.ui_button_shape), shapes[prefButtonShape()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.ui_button_shape), shapes, prefButtonShape(), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("ui_button_shape", which).apply();
+                                applyThemeChange();
+                            }
+                        });
+                    }
+                });
+        final String[] tabStyles = {getString(R.string.ui_tab_deck), getString(R.string.ui_tab_grid)};
+        addSettingRow(lay, getString(R.string.ui_tab_style), tabStyles[prefTabStyle()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.ui_tab_style), tabStyles, prefTabStyle(), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("ui_tab_style", which).apply();
+                                if (settingsDialog != null) settingsDialog.dismiss();
+                                showSettings();
+                            }
+                        });
+                    }
+                });
+        final String[] fontScales = {getString(R.string.ui_font_small), getString(R.string.ui_font_normal), getString(R.string.ui_font_large)};
+        final float[] fontScaleVals = {0.85f, 1.0f, 1.15f};
+        int curFont = prefFontScale() <= 0.9f ? 0 : prefFontScale() >= 1.1f ? 2 : 1;
+        addSettingRow(lay, getString(R.string.ui_font_scale), fontScales[curFont],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int cur = prefFontScale() <= 0.9f ? 0 : prefFontScale() >= 1.1f ? 2 : 1;
+                        showPickerDialog(getString(R.string.ui_font_scale), fontScales, cur, new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putFloat("ui_font_scale", fontScaleVals[which]).apply();
+                                applyUiPrefs();
+                                if (settingsDialog != null) settingsDialog.dismiss();
+                                showSettings();
+                            }
+                        });
+                    }
+                });
+        final String[] homeBgs = {getString(R.string.ui_home_gradient), getString(R.string.ui_home_navy), getString(R.string.ui_home_ivory)};
+        addSettingRow(lay, getString(R.string.ui_home_bg), homeBgs[prefHomeBg()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.ui_home_bg), homeBgs, prefHomeBg(), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("ui_home_bg", which).apply();
+                                Tab t = cur();
+                                if (t != null && "about:home".equals(t.url)) loadInTab(t, "about:home");
+                                if (settingsDialog != null) settingsDialog.dismiss();
+                                showSettings();
+                            }
+                        });
+                    }
+                });
+        addSettingCheckRow(lay, R.string.ui_anim, "ui_anim", prefAnim(), null);
+        final String[] densities = {getString(R.string.ui_density_compact), getString(R.string.ui_density_comfort)};
+        addSettingRow(lay, getString(R.string.ui_density), densities[prefDensity()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        showPickerDialog(getString(R.string.ui_density), densities, prefDensity(), new PickListener() {
+                            @Override public void onPick(int which) {
+                                prefs.edit().putInt("ui_density", which).apply();
+                                applyUiPrefs();
+                                if (settingsDialog != null) settingsDialog.dismiss();
+                                showSettings();
+                            }
+                        });
+                    }
+                });
+        addSettingRow(lay, getString(R.string.homepage), prefHome().isEmpty() ? "Google" : prefHome(),
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        final EditText et = new EditText(MainActivity.this);
+                        et.setText(prefHome());
+                        et.setHint("https://...");
+                        et.setTextColor(themeTextColor());
+                        et.setHintTextColor(themeHintColor());
+                        et.setTextSize(15f * prefFontScale());
+                        et.setBackground(roundedBg(chromeSurfaceColor(), 12f));
+                        et.setPadding(dp(16), dp(12), dp(16), dp(12));
+                        LinearLayout wrap = new LinearLayout(MainActivity.this);
+                        wrap.setPadding(dp(24), dp(8), dp(24), dp(8));
+                        wrap.addView(et, new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                        AlertDialog dlg = new AlertDialog.Builder(MainActivity.this)
+                                .setCustomTitle(dialogTitleView(getString(R.string.homepage)))
+                                .setView(wrap)
+                                .setPositiveButton(R.string.save, new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int w) {
+                                        prefs.edit().putString("homepage", et.getText().toString().trim()).apply();
+                                    }
+                                })
+                                .setNegativeButton(R.string.cancel, null).create();
+                        dlg.show();
+                        styleThemedDialog(dlg);
+                    }
+                });
+
+        addSectionTitle(lay, getString(R.string.web_section));
+        addSettingCheckRow(lay, R.string.javascript, "javascript", prefJs(), new Runnable() {
+            @Override public void run() {
+                Tab t = cur();
+                if (t != null) t.wv.getSettings().setJavaScriptEnabled(prefJs());
+            }
+        });
+        addSettingCheckRow(lay, R.string.block_popup, "block_popup", prefBlockPopup(), null);
+        addSettingCheckRow(lay, R.string.bg_audio, "bg_audio", prefBgAudio(), null);
+        addSettingCheckRow(lay, R.string.pull_refresh, "pull_refresh", prefPullRefresh(), new Runnable() {
+            @Override public void run() { pullRefresh.setRefreshEnabled(prefPullRefresh()); }
+        });
+        addSettingCheckRow(lay, R.string.menu_adblock, "adblock", prefAdblock(), null);
+
+        // Muc nha phat trien
+        addSectionTitle(lay, getString(R.string.developer));
+        TextView dev = new TextView(this);
+        dev.setText(getString(R.string.developer_name) + "\n" + getString(R.string.developer_telegram));
+        dev.setTextSize(15f * prefFontScale());
+        dev.setTextColor(themeTextColor());
+        dev.setPadding(dp(4), dp(4), dp(4), dp(12));
+        lay.addView(dev);
+        Button tgBtn = new Button(this);
+        tgBtn.setText(R.string.open_telegram);
+        tgBtn.setAllCaps(false);
+        tgBtn.setTextSize(15f * prefFontScale());
+        tgBtn.setTypeface(null, Typeface.BOLD);
+        tgBtn.setTextColor(0xFF14213D);
+        tgBtn.setBackgroundResource(R.drawable.bg_btn_gold);
+        tgBtn.setPadding(dp(16), dp(14), dp(16), dp(14));
+        tgBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openTelegram(); }
+        });
+        lay.addView(tgBtn);
+
+        settingsDialog = new AlertDialog.Builder(this)
+                .setCustomTitle(dialogTitleView(getString(R.string.menu_settings)))
+                .setView(sv)
+                .setPositiveButton(R.string.close, null).create();
+        settingsDialog.show();
+        styleThemedDialog(settingsDialog);
     }
 
     // 1.0.3 (bug #125): doi theme/accent trong an danh ma recreate() thi mat
@@ -3239,18 +3626,58 @@ public class MainActivity extends Activity {
     private void showAbout() {
         LinearLayout lay = new LinearLayout(this);
         lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(40, 20, 40, 10);
+        lay.setPadding(dp(24), dp(8), dp(24), dp(8));
+        // Logo: "Nova" vang gold + " Browser" mau chu theme, can giua.
+        TextView logo = new TextView(this);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder("Nova Browser");
+        sb.setSpan(new android.text.style.ForegroundColorSpan(accentColor()), 0, 4,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, sb.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        logo.setText(sb);
+        logo.setTextSize(26f);
+        logo.setTextColor(themeTextColor());
+        logo.setGravity(Gravity.CENTER);
+        lay.addView(logo);
+        TextView ver = new TextView(this);
+        ver.setText(getString(R.string.about_version, VERSION));
+        ver.setTextSize(14f * prefFontScale());
+        ver.setTextColor(themeHintColor());
+        ver.setGravity(Gravity.CENTER);
+        ver.setPadding(0, dp(6), 0, dp(12));
+        lay.addView(ver);
+        View div = new View(this);
+        div.setBackgroundColor(0x40C6A15B);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        dlp.bottomMargin = dp(12);
+        lay.addView(div, dlp);
         TextView tv = new TextView(this);
         tv.setText(getString(R.string.about_text));
+        tv.setTextSize(15f * prefFontScale());
+        tv.setTextColor(themeTextColor());
         lay.addView(tv);
         Button tg = new Button(this);
         tg.setText(R.string.open_telegram);
+        tg.setAllCaps(false);
+        tg.setTextSize(15f * prefFontScale());
+        tg.setTypeface(null, Typeface.BOLD);
+        tg.setTextColor(0xFF14213D);
+        tg.setBackgroundResource(R.drawable.bg_btn_gold);
+        tg.setPadding(dp(16), dp(14), dp(16), dp(14));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(16);
         tg.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openTelegram(); }
         });
-        lay.addView(tg);
-        new AlertDialog.Builder(this).setTitle(R.string.menu_about).setView(lay)
-                .setPositiveButton(R.string.close, null).show();
+        lay.addView(tg, tlp);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setCustomTitle(dialogTitleView(getString(R.string.menu_about)))
+                .setView(lay)
+                .setPositiveButton(R.string.close, null).create();
+        dlg.show();
+        styleThemedDialog(dlg);
     }
 
     // ================= Luu offline / chup man hinh / in / PiP =================
@@ -3369,7 +3796,7 @@ public class MainActivity extends Activity {
         // 1.0.4: toolbar/dock co the null tuy layout (dock vs Classic).
         if (toolbarTop != null) toolbarTop.setVisibility(vis);
         if (toolbarBottom != null) toolbarBottom.setVisibility(vis);
-        if (dockView != null) dockView.setVisibility(vis);
+        if (dockView != null) dockView.setVisibility(dockHiddenByHome ? View.GONE : vis); // 1.0.6: o trang chu thi van an
         if (isInPictureInPictureMode) progressBar.setVisibility(View.GONE);
     }
 
