@@ -7,7 +7,8 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <!-- Hang input: khien + o nhap 52dp + Huy. -->
+    <!-- Hang input: khien + o nhap 52dp + Huy — 1.0.5 (can chinh): ca 3 deu
+         cao 52dp, thang hang nhau (truoc day khien/Huy 48dp lech voi o nhap). -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -17,7 +18,7 @@
         <ImageButton
             android:id="@+id/search_shield"
             android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/menu_adblock"
             android:src="@drawable/ic_shield" />
@@ -41,7 +42,7 @@
         <Button
             android:id="@+id/search_cancel"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:background="?android:attr/selectableItemBackground"
             android:text="@string/search_cancel"
             android:textSize="15sp" />
@@ -49,6 +50,7 @@
 
     <!-- Truy cap nhanh: Google + bookmark hang dau (them bang code). -->
     <TextView
+        android:id="@+id/search_quick_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
@@ -72,6 +74,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="52dp"
                 android:background="@drawable/bg_address"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@string/search_google"
                 android:textSize="15sp" />
         </LinearLayout>

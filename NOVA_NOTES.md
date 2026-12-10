@@ -791,6 +791,176 @@ nhiều lớp": suffix + không ghi + không đọc + xóa sạch khi thoát + t
      file APK `NovaBrowser-vX.Y.Z.apk` — app sẽ tự phát hiện (so sánh version
      theo từng số) và tải về khi người dùng bấm "Kiểm tra cập nhật" trong menu.
 
+## 1.0.5 (2026-12-11) — Trang chủ chỉ còn thanh tìm kiếm, ẩn danh đen tuyền, dán userscript là chạy, dịch tại chỗ, căn chỉnh nút/chữ
+
+Theo phản hồi trực tiếp của VXNQR sau khi test 1.0.4 trên máy thật (5 việc),
+cộng 1 lỗi dịch trang báo thêm. **Chưa test trên máy thật** (không có thiết
+bị/emulator) — VXNQR cần cài và kiểm tra lại, nhất là dịch trang và ẩn danh.
+
+### Kết quả
+
+| Hạng mục | Giá trị |
+|---|---|
+| APK release | **125.760 byte** (~123 KB) |
+| SHA-256 | `69552c2c2d02ad98a5025989efc3b4b5bac94cce7dce217591dd7c48d19f15f9` |
+| Version | 1.0.5 (versionCode 6) |
+| Mục tiêu ≤ 1 MB (1.048.576 byte) | **ĐẠT — chỉ bằng 12,0% ngân sách** |
+| classes.dex | 158.412 byte |
+| `MainActivity.java` | ~3.700 dòng (1.0.4: 3.285) |
+| Kiểm chứng | aapt2 badging `vn.vxnqr.nova` v6/1.0.5, apksigner v2/v3 true, testzip OK; dex chứa `translate.googleapis.com/translate_a/single`, `window.__novaT`, `onTranslated`, `.main{flex:1`; dex KHÔNG còn `translate.google.com/translate` hay `gbtn`; resources.arsc chứa "Dán script", "Đang dịch trang", "Đã khôi phục ngôn ngữ gốc" |
+| Test trên máy thật | **CHƯA TEST TRÊN MÁY THẬT** |
+
+### 1. Trang chủ chỉ còn thanh tìm kiếm, căn giữa dọc
+
+- **Bỏ nút Google khỏi `about:home`:** xóa khối `<a class='gbtn'>` (logo "G" 4
+  màu + chữ Google) và CSS `.gbtn` trong `homeHtml()`. Trang chủ chỉ còn
+  logo Nova, phụ đề, thanh tìm kiếm và chân trang LongBuSa.
+- **Tìm mặc định vẫn là Google:** không đổi gì ở `navigate()` — gõ vào thanh
+  tìm kiếm vẫn tìm bằng `Util.searchUrl(input, prefEngine())`, engine mặc
+  định 0 = `https://www.google.com/search?q=`. Nút "Google" trong màn tìm
+  kiếm toàn màn hình (Truy cập nhanh) vẫn giữ — yêu cầu chỉ bỏ nút trên
+  trang chủ.
+- **Thanh tìm kiếm ở giữa màn hình (bổ sung sau):** nguyên nhân cũ là footer
+  dùng `margin-top:auto` nên hút hết khoảng trống, đẩy logo + ô tìm kiếm lên
+  trên. Sửa cấu trúc: body flex column, khối chính `.main{flex:1;
+  justify-content:center}` chứa logo + phụ đề + ô tìm kiếm (căn giữa trong
+  khoảng trên footer), footer ở dưới cùng (`padding:0 24px 24px`, bỏ
+  `margin-top:auto`/`padding-top:48px`). Cách này đúng cả khi xoay màn hình
+  (flexbox tính lại theo chiều cao mới) và khi bàn phím chưa mở (trang chủ
+  không autofocus nên bàn phím không tự mở).
+
+### 2. Tab ẩn danh đen tuyền, phân biệt rõ với tab thường
+
+- **Cơ chế:** `isLightTheme()` trả `false` khi ẩn danh;
+  `themeBgColor()`/`themeTextColor()`/`themeHintColor()` trả #000000 /
+  #E8E8E8 / #9E9E9E khi ẩn danh; `barColor()` trả #000000; thêm
+  `chromeSurfaceColor()` = #1A1A1A cho bề mặt nổi (ô nhập, tile, thẻ tab) để
+  vẫn phân biệt được với nền #000000. Vì mọi chỗ chrome đều dùng 3 hàm theme
+  này nên chỉ cần sửa ở đó là dock, màn tìm kiếm, menu sheet, màn chuyển
+  tab, trang chủ và Classic đều đổi màu theo — không cần sửa từng chỗ.
+- **Áp dụng cụ thể:** dock đen tuyền + viền xám #333333 (thay viền vàng);
+  ô tìm kiếm trong dock #1A1A1A; màn tìm kiếm nền đen, ô nhập #1A1A1A; menu
+  sheet nền đen, URL pill + 4 tile #1A1A1A, icon tile xám nhạt thay vì vàng
+  gold; màn chuyển tab nền đen, thẻ deck/lưới #1A1A1A; trang chủ `about:home`
+  nền đen, ô tìm kiếm #1A1A1A; Classic: 2 toolbar + status bar đen, ô địa
+  chỉ #1A1A1A viền xám; status bar đen tuyền cả ở chế độ dock (bình thường
+  để trong suốt); nền WebView đen để không chớp trắng khi tải trang.
+- **Dấu hiệu nhận biết thêm:** nút Tab trên dock đổi icon thành mặt nạ
+  `ic_incognito` khi ở ẩn danh (cả dock lẫn Classic); hint trên dock và
+  trong màn tìm kiếm thành "Ẩn danh — Tìm kiếm hoặc nhập địa chỉ web"; phụ
+  đề trang chủ ẩn danh thành "Chế độ ẩn danh — không lưu lịch sử, cookie hay
+  dữ liệu form". Vàng gold chỉ còn ở điểm nhấn chức năng (thanh tiến trình,
+  badge số tab, nhãn "Ẩn danh" trên thẻ tab, nút "+ Tab mới") — nền và chữ
+  đều đen/xám/trắng theo đúng yêu cầu.
+- **Đổi qua lại ngay lập tức:** cả hai cửa sổ đều dùng chung code
+  `MainActivity` (`IncognitoActivity` chỉ override `isIncognito()` = true)
+  nên mở/đóng phiên ẩn danh là màu đổi theo đúng loại tab, không cần
+  `recreate()`; `applyThemeChange()` trong ẩn danh đã áp màu trực tiếp từ
+  1.0.3 (bug #125). Cách ly dữ liệu ẩn danh (suffix, chặn ghi/đọc, xóa khi
+  thoát) không đổi — chỉ đổi màu hiển thị.
+
+### 3. Userscript: dán là chạy
+
+- **Trước đây:** bắt buộc chọn file `.user.js` từ bộ nhớ qua SAF — VXNQR
+  muốn chỉ cần dán script là chạy.
+- **Sửa:** màn quản lý userscript thêm nút **"Dán script"** (neutral button,
+  cả khi danh sách trống lẫn khi đã có script). Hộp thoại có 2 ô: tên script
+  và ô code (chữ monospace, cao 320dp, cuộn được, không gợi ý chính tả).
+  Bấm **"Lưu và chạy"** thì: tên bỏ trống sẽ lấy `// @name` trong metadata
+  nếu có, không có thì tự sinh "Script dd-MM HH:mm"; tên file an toàn hóa
+  (chỉ giữ chữ/số/`_`/`-`/`.`, tối đa 60 ký tự) + `.user.js`, trùng tên thì
+  thêm `_2`, `_3`...; ghi file UTF-8 vào thư mục Userscripts như cũ (để chạy
+  ở các lần mở trang sau); rồi **chạy ngay** trong trang hiện tại bằng
+  `runScriptNow(..., true)` (tôn trọng `@match`/`@exclude`, không khớp thì
+  toast rõ). Nhập bằng file SAF vẫn giữ như lựa chọn phụ. Không chạy trong
+  ẩn danh (quy tắc cũ).
+- Chuỗi mới: `userscript_paste`, `userscript_paste_title`,
+  `userscript_paste_name_hint`, `userscript_paste_code_hint`,
+  `userscript_paste_empty`, `userscript_paste_save`; chuỗi
+  `userscript_none` cập nhật hướng dẫn cả 2 cách.
+
+### 4. Dịch tại chỗ trong trang (lỗi VXNQR báo thêm)
+
+- **Nguyên nhân thật:** bản cũ chuyển cả tab sang proxy
+  `translate.google.com/translate?sl=auto&tl=vi&u=<url>` — Google đã khai
+  tử endpoint này (nó chuyển hướng về trang chủ Google Dịch) nên bấm "Dịch
+  trang" không có tác dụng gì, lại đúng kiểu "chuyển sang trang Google Dịch"
+  mà VXNQR không muốn.
+- **Sửa — dịch ngay tại trang, không đi đâu hết:** chèn JavaScript
+  (`NOVA_TRANSLATE_JS`, text block trong `MainActivity.java`) vào WebView
+  bằng `evaluateJavascript`:
+  - Gom các text node chưa dịch (bỏ script/style/input, `translate="no"` /
+    `.notranslate`, không có chữ cái), cắt đoạn dài >1800 ký tự theo câu,
+    gộp batch (≤25 đoạn, ≤3500 ký tự) nối bằng ký tự riêng U+E000, gọi API
+    không khóa `translate.googleapis.com/translate_a/single?client=gtx
+    &sl=auto&tl=vi&dt=t&q=...`, tách kết quả theo đúng ký tự đó — số lượng
+    không khớp thì bỏ batch đó (giữ nguyên gốc).
+  - Thay text tại chỗ, lưu bản gốc để khôi phục; `MutationObserver` dịch
+    thêm nội dung tải động (cuộn vô hạn / SPA) sau 800ms debounce.
+  - Dịch xong JS gọi về `NovaBridge.onTranslated('done'/'fail')` để toast
+    ("Đã dịch sang tiếng Việt" / "Không dịch được trang này..."); trang
+    không có nội dung thì báo ngay qua giá trị trả về ("Trang này không có
+    nội dung để dịch"). Bấm lại "Dịch trang" thì dịch tiếp nội dung mới.
+  - Nút "Xem bản gốc" (`M_TRANSLATE_BACK`, hiện khi `translatedFrom !=
+    null`) khôi phục text gốc từ bản đã lưu, không tải lại trang.
+    `onPageStarted` giờ xóa `translatedFrom` khi bắt đầu điều hướng/tải lại
+    (trạng thái dịch trong JS mất theo trang) thay cho logic cũ kiểm tra URL
+    chứa `translate.google.com`.
+  - Vẫn chặn dịch trong ẩn danh (dịch gửi nội dung trang sang máy chủ bên
+    thứ ba); trang không phải http(s) hoặc tắt JavaScript thì báo rõ.
+- **Giới hạn (ghi rõ, chưa kiểm chứng trên máy thật):** chỉ dịch khung chính
+  (không dịch iframe), không dịch placeholder/alt/title; trang chặn `fetch`
+  bằng CSP hoặc mất mạng thì báo lỗi; API `client=gtx` là endpoint không
+  chính thức của Google (không cần key), có thể bị giới hạn nếu gọi quá
+  nhiều. Cần VXNQR test trên máy thật với vài trang tiếng Anh/Trung để xác
+  nhận API trả về đúng trên WebView của máy.
+- **Build:** JS nằm trong text block Java nên `build.sh` đổi cách biên dịch
+  (xem dưới) — `MainActivity.java` + `IncognitoActivity.java` biên dịch
+  riêng ở `-source 15 -target 15` (text block cần Java 15+), các file khác
+  giữ `-source 8` như cũ. Text block chỉ là cú pháp, class biên dịch ra vẫn
+  là String thường nên d8 đọc bình thường (đã build thành công, dex chứa đủ
+  `translate.googleapis.com/translate_a/single`, `window.__novaT`,
+  `MutationObserver`).
+
+### 5. Căn chỉnh nút và chữ (rà soát toàn bộ)
+
+- **Dock:** ô tìm kiếm trong dock cao 56dp (bằng 2 vùng nút 2 bên, trước
+  44dp); nút Menu bọc khung 56dp + nút 48dp căn giữa giống hệt nút Tab.
+- **Màn tìm kiếm:** khiên + nút Hủy đều cao 52dp bằng ô nhập (trước 48dp);
+  3 nhãn mục ("Truy cập nhanh", "Gợi ý", "Lịch sử gần đây") cùng 14sp, cùng
+  màu hint (thêm id `search_quick_label` để tô màu bằng code — trước đây
+  nhãn mặc định theo theme nên ở chế độ sáng trên nền đen ẩn danh sẽ không
+  đọc được); ô nhập, nút Hủy, nút Google nhanh đều 15sp theo tùy chỉnh cỡ
+  chữ; khiên tô màu theo chữ; nút bookmark nhanh 1 dòng có dấu "..." thay
+  vì tràn 2 dòng lệch hàng.
+- **Menu sheet:** URL pill cao 52dp bằng các hàng menu (trước 48dp).
+- **Màn chuyển tab:** tiêu đề 18sp, "Đóng tất cả" 14sp, "+ Tab mới" 15sp,
+  tiêu đề/URL thẻ 15sp/12sp, nhãn "Ẩn danh" 11sp — tất cả theo tùy chỉnh cỡ
+  chữ giao diện; icon X trên thẻ (#333333 gốc, trước đây chìm trên thẻ tối)
+  tô màu theo chữ.
+- **Classic:** khiên + nút tab ở 2 thanh địa chỉ cao 40dp bằng ô địa chỉ
+  (trước 36dp).
+- **Cài đặt:** nút cài đặt và dòng checkbox cùng 15sp theo tùy chỉnh cỡ chữ;
+  tiêu đề mục "Giao diện" 16sp theo tùy chỉnh.
+- **Lưới tab:** tiêu đề/URL 15sp/12sp theo tùy chỉnh; icon X tô màu sáng.
+- Vẫn giữ bảng màu Navy + Gold và kiểu Arc Dock; chữ không bị cắt (ellipsize
+  ở các nút có chữ dài).
+
+### File thay đổi (so với 1.0.4)
+
+- Sửa: `src/vn/vxnqr/nova/MainActivity.java` (VERSION 1.0.5, bỏ nút Google
+  + căn giữa `homeHtml()`, đen ẩn danh, dán userscript, dịch tại chỗ,
+  căn chỉnh chữ), `res/values/strings.xml` (chuỗi dán script + dịch),
+  `res/layout/activity_main.xml` (dock 56dp, khung nút Menu),
+  `res/layout/activity_main_classic.xml` (icon 40dp),
+  `res/layout/search_screen.xml` (hàng nhập 52dp, id `search_quick_label`),
+  `res/layout/menu_sheet.xml` (URL pill 52dp), `build.sh` (versionCode 6,
+  versionName 1.0.5, biên dịch 2 đợt source 8 + source 15),
+  `README.md` (1.0.5, 125.760 byte).
+- Không thêm file mới — snapshot GitHub (`~/workspace/builds/nova_snapshot_paths`,
+  53 file) khớp bộ source 1.0.5, **CHƯA PUSH** (đẩy lên
+  `LongBuSa/Nova-Browser` để lượt sau làm).
+
 ## 1.0.4 — Arc Dock × Navy–Gold Luxe (2026-12-11)
 
 Phong cách mới theo đặc tả `UI_DESIGN_v104.md` (đã được VXNQR duyệt "ok"):

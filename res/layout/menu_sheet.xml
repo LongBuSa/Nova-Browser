@@ -28,11 +28,11 @@
             android:layout_gravity="center_horizontal"
             android:background="@color/divider_gold" />
 
-        <!-- Hang URL: bam de sao chep link. -->
+        <!-- Hang URL: bam de sao chep link. 1.0.5: cao 52dp nhu cac hang menu. -->
         <TextView
             android:id="@+id/sheet_url"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:layout_marginTop="12dp"
             android:ellipsize="middle"
             android:gravity="center_vertical"

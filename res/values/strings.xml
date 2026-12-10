@@ -95,8 +95,22 @@
     <string name="update_none">Bạn đang dùng bản mới nhất</string>
     <string name="update_found">Có bản mới: %1$s</string>
     <string name="update_fail">Không kiểm tra được cập nhật</string>
-    <string name="userscript_none">Chưa cài userscript nào.\nBấm "Nhập userscript" để chọn file .user.js ở bất kỳ đâu.</string>
+    <string name="userscript_none">Chưa cài userscript nào.\nBấm "Dán script" để dán nội dung, hoặc "Nhập userscript" để chọn file .user.js ở bất kỳ đâu.</string>
     <string name="userscript_import">Nhập userscript</string>
+    <string name="userscript_paste">Dán script</string>
+    <string name="userscript_paste_title">Dán userscript</string>
+    <string name="userscript_paste_name_hint">Tên script (để trống để tự đặt)</string>
+    <string name="userscript_paste_code_hint">Dán nội dung script (.user.js) vào đây</string>
+    <string name="userscript_paste_empty">Chưa dán nội dung script</string>
+    <string name="userscript_paste_save">Lưu và chạy</string>
+    <!-- 1.0.5: dich tai cho trong trang (khong qua translate.google.com). -->
+    <string name="translate_started">Đang dịch trang sang tiếng Việt…</string>
+    <string name="translate_done">Đã dịch sang tiếng Việt</string>
+    <string name="translate_fail">Không dịch được trang này, kiểm tra mạng rồi thử lại</string>
+    <string name="translate_empty">Trang này không có nội dung để dịch</string>
+    <string name="translate_no_page">Mở một trang web rồi dịch</string>
+    <string name="translate_need_js">Bật JavaScript trong Cài đặt để dịch trang</string>
+    <string name="translate_back_done">Đã khôi phục ngôn ngữ gốc</string>
     <string name="userscript_imported">Đã nhập %1$s</string>
     <string name="userscript_import_fail">Không nhập được userscript</string>
     <string name="userscript_on">Đã bật userscript</string>

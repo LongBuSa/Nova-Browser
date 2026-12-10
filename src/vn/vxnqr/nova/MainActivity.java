@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
     private static final int REQ_SCAN_QR = 1001;
     private static final int REQ_STORAGE = 1002;
     private static final int REQ_IMPORT_SCRIPT = 1003;
-    private static final String VERSION = "1.0.4";
+    private static final String VERSION = "1.0.5";
     private static final String UPDATE_URL = "https://api.github.com/repos/LongBuSa/Nova-Browser/releases/latest"; // 1.0.4: repo that co gach ngang (LongBuSa/Nova-Browser) — truoc day thieu gach ngang nen OTA 404
 
     private static final String DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
@@ -194,7 +194,9 @@ public class MainActivity extends Activity {
     // 1.0.2: mau thanh cong cu theo theme — xanh navy sau. Khong dung mau accent
     // cho toolbar nua (toolbar vang gold + icon trang se tuong phan kem); accent
     // chi dung cho diem nhan (vien o dia chi khi focus, thanh tien trinh).
+    // 1.0.5: AN DANH = DEN TUYEN #000000 o moi che do — khong dung navy.
     private int barColor() {
+        if (isIncognito()) return 0xFF000000;
         int theme = prefs.getInt("theme", 0);
         if (theme == 3) return 0xFF000000;
         if (theme == 2) return 0xFF0B1220;
@@ -212,9 +214,10 @@ public class MainActivity extends Activity {
                 new android.graphics.drawable.GradientDrawable();
         g.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
         g.setCornerRadius(20 * d);
-        g.setColor(0xFF1B2A45);
+        // 1.0.5: an danh — o dia chi den #1A1A1A, vien xam #333333 (khong navy).
+        g.setColor(isIncognito() ? 0xFF1A1A1A : 0xFF1B2A45);
         g.setStroke(focused ? (int) (2 * d) : (int) (1 * d),
-                focused ? accentColor() : 0xFF2E425F);
+                focused ? accentColor() : (isIncognito() ? 0xFF333333 : 0xFF2E425F));
         addressBar.setBackground(g);
     }
 
@@ -241,7 +244,9 @@ public class MainActivity extends Activity {
         if (toolbarTop != null) toolbarTop.setBackgroundColor(color);
         if (toolbarBottom != null) toolbarBottom.setBackgroundColor(color);
         if (Build.VERSION.SDK_INT >= 21) {
-            getWindow().setStatusBarColor(isDockMode() ? Color.TRANSPARENT : color);
+            // 1.0.5: an danh thi status bar den tuyen luon (che do dock binh
+            // thuong de trong suot de WebView tran len tren).
+            getWindow().setStatusBarColor(isIncognito() ? 0xFF000000 : (isDockMode() ? Color.TRANSPARENT : color));
         }
         if (Build.VERSION.SDK_INT >= 23) {
             View decor = getWindow().getDecorView();
@@ -261,7 +266,12 @@ public class MainActivity extends Activity {
     // Mau chu/nen theo theme hien tai (dung cho dock, sheet, man tim kiem,
     // trang chu about:home). Theme sang = ivory #FAF7F0 + muc #14213D;
     // theme toi = navy #0F1B2D + chu kem #F2EDE3; AMOLED = den #000000.
+    // 1.0.5: AN DANH = DEN TUYEN toan bo chrome — isLightTheme() tra false,
+    // themeBgColor() tra #000000, chu trang/xam nhat thay vi kem/navy. Moi cho
+    // dung 3 ham nay (dock, sheet, man tim kiem, chuyen tab, trang chu) tu
+    // dong doi sang den khi mo phien an danh, khong can sua tung cho.
     private boolean isLightTheme() {
+        if (isIncognito()) return false;
         int theme = prefs.getInt("theme", 0);
         if (theme == 1) return true;
         if (theme == 2 || theme == 3) return false;
@@ -270,13 +280,18 @@ public class MainActivity extends Activity {
     }
 
     private int themeBgColor() {
+        if (isIncognito()) return 0xFF000000;
         int theme = prefs.getInt("theme", 0);
         if (theme == 3) return 0xFF000000;
         return isLightTheme() ? 0xFFFAF7F0 : 0xFF0F1B2D;
     }
 
-    private int themeTextColor() { return isLightTheme() ? 0xFF14213D : 0xFFF2EDE3; }
-    private int themeHintColor() { return isLightTheme() ? 0xFF4A5568 : 0xFF9AA7BD; }
+    private int themeTextColor() { return isIncognito() ? 0xFFE8E8E8 : (isLightTheme() ? 0xFF14213D : 0xFFF2EDE3); }
+    private int themeHintColor() { return isIncognito() ? 0xFF9E9E9E : (isLightTheme() ? 0xFF4A5568 : 0xFF9AA7BD); }
+
+    // 1.0.5: mau be mat noi trong che do an danh — den #1A1A1A (nhat hon nen
+    // #000000 mot chut de van phan biet duoc o nhap/the/tile voi nen).
+    private int chromeSurfaceColor() { return isIncognito() ? 0xFF1A1A1A : (isLightTheme() ? 0xFFFFFFFF : 0xFF1B2A45); }
 
     // Ban kinh bo goc theo tuy chinh ui_button_shape: 0 pill, 1 bo 12dp, 2 vuong 2dp.
     private float shapeRadiusDp(float pillRadius) {
@@ -306,14 +321,15 @@ public class MainActivity extends Activity {
             GradientDrawable g = new GradientDrawable();
             g.setShape(GradientDrawable.RECTANGLE);
             g.setCornerRadius(shapeRadiusDp(32f) * d);
-            g.setColor(light ? 0xFFFFFFFF : (prefs.getInt("theme", 0) == 3 ? 0xFF000000 : 0xFF101B30));
-            g.setStroke((int) (1 * d), light ? 0x8CC6A15B : 0x66C6A15B);
+            // 1.0.5: an danh — dock den tuyen #000000, vien xam #333333.
+            g.setColor(isIncognito() ? 0xFF000000 : (light ? 0xFFFFFFFF : (prefs.getInt("theme", 0) == 3 ? 0xFF000000 : 0xFF101B30)));
+            g.setStroke((int) (1 * d), isIncognito() ? 0xFF333333 : (light ? 0x8CC6A15B : 0x66C6A15B));
             dockView.setBackground(g);
             ViewGroup.LayoutParams lp = dockView.getLayoutParams();
             lp.height = (int) ((compact ? 56 : 64) * d);
             dockView.setLayoutParams(lp);
             if (dockSearchView != null) {
-                dockSearchView.setBackground(roundedBg(light ? 0xFFEFEAE0 : 0xFF1B2A45, 20f));
+                dockSearchView.setBackground(roundedBg(isIncognito() ? 0xFF1A1A1A : (light ? 0xFFEFEAE0 : 0xFF1B2A45), 20f));
             }
             if (dockUrlView != null) {
                 dockUrlView.setTextColor(themeTextColor());
@@ -329,29 +345,57 @@ public class MainActivity extends Activity {
                 tabCountView.setTextColor(0xFF14213D);
             }
             // Icon dock theo theme (icon goc mau kem, tren dock trang se chim).
+            // 1.0.5: an danh doi icon nut Tab thanh icon mat na (ic_incognito)
+            // de nhin la biet dang o tab an danh; tab thuong giu ic_tabs.
             View bt = findViewById(R.id.btn_tabs);
-            if (bt instanceof ImageButton) ((ImageButton) bt).setColorFilter(themeTextColor());
+            if (bt instanceof ImageButton) {
+                ((ImageButton) bt).setImageResource(isIncognito() ? R.drawable.ic_incognito : R.drawable.ic_tabs);
+                ((ImageButton) bt).setColorFilter(themeTextColor());
+            }
+            View btt = findViewById(R.id.btn_tabs_top);
+            if (btt instanceof ImageButton) {
+                ((ImageButton) btt).setImageResource(isIncognito() ? R.drawable.ic_incognito : R.drawable.ic_tabs);
+                ((ImageButton) btt).setColorFilter(themeTextColor());
+            }
             View bm = findViewById(R.id.btn_menu);
             if (bm instanceof ImageButton) ((ImageButton) bm).setColorFilter(themeTextColor());
             View si = findViewById(R.id.dock_search_icon);
             if (si instanceof ImageView) ((ImageView) si).setColorFilter(themeHintColor());
         }
         if (searchScreenView != null) {
-            searchScreenView.setBackgroundColor(light ? 0xFFFAF7F0 : 0xFF0F1B2D);
+            searchScreenView.setBackgroundColor(themeBgColor());
             if (searchInput != null) {
-                searchInput.setBackground(roundedBg(light ? 0xFFFFFFFF : 0xFF1B2A45, 26f));
+                searchInput.setBackground(roundedBg(chromeSurfaceColor(), 26f));
                 searchInput.setTextColor(themeTextColor());
                 searchInput.setHintTextColor(themeHintColor());
+                searchInput.setTextSize(15f * prefFontScale());
+                // 1.0.5: an danh thi hint bao ro "An danh — ..." de phan biet.
+                searchInput.setHint(isIncognito() ? "Ẩn danh — " + getString(R.string.addr_hint) : getString(R.string.addr_hint));
             }
             View cancel = findViewById(R.id.search_cancel);
-            if (cancel instanceof Button) ((Button) cancel).setTextColor(accentColor());
+            if (cancel instanceof Button) {
+                ((Button) cancel).setTextColor(accentColor());
+                ((Button) cancel).setTextSize(15f * prefFontScale());
+            }
+            View sh = findViewById(R.id.search_shield);
+            if (sh instanceof ImageButton) ((ImageButton) sh).setColorFilter(themeTextColor());
             View qg = findViewById(R.id.quick_google);
             if (qg != null) {
-                GradientDrawable qgb = roundedBg(light ? 0xFFFFFFFF : 0xFF1B2A45, 26f);
-                qgb.setStroke((int) (1 * d), 0x40C6A15B);
+                GradientDrawable qgb = roundedBg(chromeSurfaceColor(), 26f);
+                qgb.setStroke((int) (1 * d), isIncognito() ? 0xFF333333 : 0x40C6A15B);
                 qg.setBackground(qgb);
-                if (qg instanceof Button) ((Button) qg).setTextColor(themeTextColor());
+                if (qg instanceof Button) {
+                    ((Button) qg).setTextColor(themeTextColor());
+                    ((Button) qg).setTextSize(15f * prefFontScale());
+                }
             }
+            // 1.0.5 (can chinh): nhan muc man tim kiem cung co 14sp, cung
+            // mau hint, khong de mac dinh theo theme (sang: muc den tren nen
+            // den an danh se khong doc duoc).
+            View ql = findViewById(R.id.search_quick_label);
+            if (ql instanceof TextView) { ((TextView) ql).setTextColor(themeHintColor()); ((TextView) ql).setTextSize(14f * prefFontScale()); }
+            if (searchSuggestLabel != null) { searchSuggestLabel.setTextColor(themeHintColor()); searchSuggestLabel.setTextSize(14f * prefFontScale()); }
+            if (searchHistoryLabel != null) { searchHistoryLabel.setTextColor(themeHintColor()); searchHistoryLabel.setTextSize(14f * prefFontScale()); }
         }
         if (menuSheetView != null) {
             View body = menuSheetView.findViewById(R.id.sheet_body);
@@ -359,7 +403,7 @@ public class MainActivity extends Activity {
                 GradientDrawable sg = new GradientDrawable();
                 sg.setShape(GradientDrawable.RECTANGLE);
                 sg.setCornerRadii(new float[]{24 * d, 24 * d, 24 * d, 24 * d, 0, 0, 0, 0});
-                sg.setColor(light ? 0xFFFAF7F0 : 0xFF0F1B2D);
+                sg.setColor(themeBgColor());
                 body.setBackground(sg);
             }
         }
@@ -395,7 +439,11 @@ public class MainActivity extends Activity {
         if ("about:home".equals(show)) show = "";
         if (addressBar != null) addressBar.setText(show);
         if (dockUrlView != null) {
-            dockUrlView.setText(show.isEmpty() ? getString(R.string.addr_hint) : show);
+            // 1.0.5: an danh thi hint tren dock bao ro "An danh — ..." (cung
+            // voi icon mat na o nut Tab) de phan biet ngay voi tab thuong.
+            dockUrlView.setText(show.isEmpty()
+                    ? (isIncognito() ? "Ẩn danh — " + getString(R.string.addr_hint) : getString(R.string.addr_hint))
+                    : show);
         }
         updateShieldDot();
     }
@@ -415,55 +463,56 @@ public class MainActivity extends Activity {
         if (searchSuggestLabel != null) searchSuggestLabel.setVisibility(View.GONE);
     }
 
-    // Trang chu noi bo about:home — o tim kiem Google + nut Google + chan
-    // trang LongBuSa. Khong JS: o tim kiem la link, bam de mo man tim kiem
-    // toan man hinh (nova://search); nut Google la link thuong.
-    // Nen theo tuy chinh ui_home_bg: 0 gradient theo theme, 1 navy dac, 2 nga sang.
+    // 1.0.5: trang chu chi con logo + THANH TIM KIEM (bo nut Google) — go va
+    // tim thi tim bang Google mac dinh (navigate() -> Util.searchUrl, engine
+    // mac dinh 0 = Google, khong doi). Can giua doc: khoi chinh (.main,
+    // flex:1) can giua trong khoang tren footer, footer o day cung. Truoc day
+    // footer dung margin-top:auto nen hut het khoang trong, day logo + o tim
+    // kiem len tren. An danh: nen den tuyen, chu xam nhat/trang, phu de bao
+    // ro che do an danh.
     private String homeHtml() {
         int homeBg = prefHomeBg();
         boolean dark;
         String bgCss;
-        if (homeBg == 1) { dark = true; bgCss = "#0B1220"; }
+        if (isIncognito()) { dark = true; bgCss = "#000000"; }
+        else if (homeBg == 1) { dark = true; bgCss = "#0B1220"; }
         else if (homeBg == 2) { dark = false; bgCss = "#FAF7F0"; }
         else if (isLightTheme()) { dark = false; bgCss = "linear-gradient(180deg,#FAF7F0,#FFFFFF)"; }
         else { dark = true; bgCss = "linear-gradient(180deg,#0B1220,#0F1B2D)"; }
         String text = dark ? "#F2EDE3" : "#14213D";
         String sub = dark ? "#9AA7BD" : "#4A5568";
         String boxBg = dark ? "#1B2A45" : "#FFFFFF";
+        if (isIncognito()) { text = "#E8E8E8"; sub = "#9E9E9E"; boxBg = "#1A1A1A"; }
         StringBuilder h = new StringBuilder();
         h.append("<!DOCTYPE html><html><head><meta charset='utf-8'>");
         h.append("<meta name='viewport' content='width=device-width,initial-scale=1'>");
-        h.append("<style>body{margin:0;padding:24px;display:flex;flex-direction:column;");
-        h.append("align-items:center;justify-content:center;min-height:100vh;box-sizing:border-box;");
+        h.append("<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;");
+        h.append("box-sizing:border-box;");
         h.append("background:").append(bgCss).append(";font-family:sans-serif;color:").append(text).append("}");
+        h.append(".main{flex:1;display:flex;flex-direction:column;align-items:center;");
+        h.append("justify-content:center;padding:24px;box-sizing:border-box;width:100%}");
         h.append("h1{font-size:30px;margin:0 0 8px}.gold{color:#C6A15B}");
         h.append("p{font-size:14px;color:").append(sub).append(";margin:0 0 24px;text-align:center}");
         h.append(".search{width:100%;max-width:480px;height:52px;border-radius:26px;background:");
         h.append(boxBg).append(";border:1px solid #40C6A15B;display:flex;align-items:center;");
         h.append("padding:0 16px;box-sizing:border-box;color:").append(sub);
         h.append(";font-size:15px;text-decoration:none}");
-        h.append(".gbtn{display:flex;align-items:center;gap:10px;height:52px;border-radius:26px;");
-        h.append("background:").append(boxBg).append(";border:1px solid #40C6A15B;padding:0 24px;");
-        h.append("margin-top:16px;color:").append(text).append(";font-size:15px;text-decoration:none}");
-        h.append(".footer{margin-top:auto;padding-top:48px;font-size:12px;color:");
+        h.append(".footer{padding:0 24px 24px;font-size:12px;color:");
         h.append(sub).append(";text-align:center}");
         h.append(".tg{display:inline-block;margin-top:12px;padding:12px 24px;border-radius:24px;");
         h.append("background:linear-gradient(90deg,#E3C98F,#9A7B2D);color:#14213D;");
         h.append("font-weight:bold;font-size:15px;text-decoration:none}</style></head><body>");
-        h.append("<h1><span class='gold'>Nova</span> Browser</h1>");
-        h.append("<p>Trình duyệt siêu nhẹ — không thư viện ngoài</p>");
+        h.append("<div class='main'><h1><span class='gold'>Nova</span> Browser</h1>");
+        if (isIncognito()) {
+            h.append("<p>Chế độ ẩn danh — không lưu lịch sử, cookie hay dữ liệu form</p>");
+        } else {
+            h.append("<p>Trình duyệt siêu nhẹ — không thư viện ngoài</p>");
+        }
         h.append("<a class='search' href='nova://search'>");
         h.append("<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='");
         h.append(sub).append("' stroke-width='2'><circle cx='11' cy='11' r='7'/>");
         h.append("<line x1='16.5' y1='16.5' x2='21' y2='21'/></svg>");
-        h.append("<span style='margin-left:8px'>Tìm kiếm hoặc nhập địa chỉ web</span></a>");
-        h.append("<a class='gbtn' href='https://www.google.com'>");
-        h.append("<svg width='24' height='24' viewBox='0 0 24 24'>");
-        h.append("<path fill='#4285F4' d='M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-8.8z'/>");
-        h.append("<path fill='#34A853' d='M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24z'/>");
-        h.append("<path fill='#FBBC05' d='M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9z'/>");
-        h.append("<path fill='#EA4335' d='M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5z'/>");
-        h.append("</svg><span>Google</span></a>");
+        h.append("<span style='margin-left:8px'>Tìm kiếm hoặc nhập địa chỉ web</span></a></div>");
         h.append("<div class='footer'>Nova Browser ").append(VERSION);
         h.append(" — Nhà phát triển: LongBuSa<br>");
         h.append("<a class='tg' href='https://t.me/longbusa'>Telegram: @longbusa</a></div>");
@@ -924,6 +973,9 @@ public class MainActivity extends Activity {
         // da go) xuong dia — mac dinh WebView luu form data vao thu muc du
         // lieu WebView; tat han trong phien an danh.
         if (isIncognito()) s.setSaveFormData(false);
+        // 1.0.5: an danh — nen WebView den tuyen (khong chop trang khi tai
+        // trang, hop voi chrome den toan bo).
+        if (isIncognito()) wv.setBackgroundColor(0xFF000000);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(false);
         s.setBuiltInZoomControls(true);
@@ -971,6 +1023,22 @@ public class MainActivity extends Activity {
                             })
                             .setNegativeButton(R.string.cancel, null)
                             .show();
+                    }
+                });
+            }
+
+            // 1.0.5: JS dich tai cho goi ve khi dich xong/loi — toast tren UI thread.
+            // Chi nhan 'done'/'fail' ('empty' da bao qua gia tri tra ve cua
+            // evaluateJavascript luc tiem script).
+            @JavascriptInterface
+            public void onTranslated(final String status) {
+                ui.post(new Runnable() {
+                    @Override public void run() {
+                        if ("done".equals(status)) {
+                            Toast.makeText(MainActivity.this, R.string.translate_done, Toast.LENGTH_SHORT).show();
+                        } else if ("fail".equals(status)) {
+                            Toast.makeText(MainActivity.this, R.string.translate_fail, Toast.LENGTH_LONG).show();
+                        }
                     }
                 });
             }
@@ -1044,8 +1112,12 @@ public class MainActivity extends Activity {
                 // trang va Back/Forward (khong qua loadInTab) cung reset.
                 synchronized (tab) { tab.blocked = 0; }
                 tab.askedMedia.clear(); // 1.0.2 (bug #110): trang moi duoc hoi tai media lai
-                // 1.0.2 (bug #99): roi khoi trang dich thi quen URL goc cu.
-                if (translatedFrom != null && (url == null || !url.contains("translate.google.com"))) {
+                // 1.0.5 (dich tai cho): trang bat dau tai lai/dieu huong thi
+                // trang thai dich trong JS mat theo — quen URL goc cu.
+                // Truoc day (proxy translate.google.com) chi xoa khi URL moi
+                // khong chua translate.google.com; gio dich ngay tren trang
+                // goc nen bat ky dieu huong nao cung lam mat ban dich.
+                if (translatedFrom != null) {
                     translatedFrom = null;
                 }
                 Tab c = cur(); // 1.0.2 (bug #108): cur() co the null -> tranh NPE
@@ -1563,22 +1635,17 @@ public class MainActivity extends Activity {
             case M_QR: showQr(); return true;
             case M_SCAN_QR: scanQr(); return true;
             case M_TRANSLATE:
-                // 1.0.3 (bug #116): dich trang gui URL an danh sang may chu
-                // Google Translate (ben thu ba) — ro ri URL an danh. Chan.
-                if (isIncognito()) {
-                    Toast.makeText(this, R.string.incognito_no_translate, Toast.LENGTH_SHORT).show();
-                    return true;
-                }
-                if (t != null && t.url != null && t.url.startsWith("http")) {
-                    translatedFrom = t.url;
-                    loadInTab(t, "https://translate.google.com/translate?sl=auto&tl=vi&u=" + Util.encode(t.url));
-                }
+                // 1.0.5: DICH TAI CHO — khong mo tab moi, khong mo app khac,
+                // khong chuyen sang translate.google.com. Ban cu (1.0.2) chuyen
+                // ca tab sang proxy translate.google.com/translate?u=... —
+                // Google da khai tu endpoint nay (chuyen huong ve trang chu
+                // Translate) nen bam "Dich trang" khong co tac dung gi.
+                // Gio tiem JS vao WebView dich tung doan text ngay tren trang
+                // (xem translatePage() + NOVA_TRANSLATE_JS).
+                translatePage();
                 return true;
             case M_TRANSLATE_BACK:
-                if (translatedFrom != null && t != null) {
-                    loadInTab(t, translatedFrom);
-                    translatedFrom = null;
-                }
+                restoreTranslation();
                 return true;
             case M_SAVE_OFFLINE: saveOffline(); return true;
             case M_SCREENSHOT: takeScreenshot(); return true;
@@ -1645,8 +1712,10 @@ public class MainActivity extends Activity {
         tabSwitcherDialog = dlg;
         final TextView title = dlg.findViewById(R.id.ts_title);
         title.setTextColor(themeTextColor());
+        title.setTextSize(18f * prefFontScale());
         Button closeAll = dlg.findViewById(R.id.ts_close_all);
         closeAll.setTextColor(accentColor());
+        closeAll.setTextSize(14f * prefFontScale());
         closeAll.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 while (tabs.size() > 1) closeTab(tabs.size() - 1);
@@ -1681,6 +1750,7 @@ public class MainActivity extends Activity {
             }
         });
         Button newTabBtn = dlg.findViewById(R.id.ts_new_tab);
+        newTabBtn.setTextSize(15f * prefFontScale());
         newTabBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { newTab(null, true); goHome(); dlg.dismiss(); }
         });
@@ -1709,17 +1779,31 @@ public class MainActivity extends Activity {
             card.setScaleX(scale);
             card.setScaleY(scale);
             card.setAlpha(1f - 0.15f * level);
-            card.setBackground(roundedBg(isLightTheme() ? 0xFFFFFFFF : 0xFF1B2A45, 12f));
+            // 1.0.5: an danh — the den #1A1A1A thay vi navy #1B2A45.
+            card.setBackground(roundedBg(chromeSurfaceColor(), 12f));
             ImageView thumb = card.findViewById(R.id.card_thumb);
             if (tb.thumb == null) tb.thumb = captureThumb(tb.wv);
             thumb.setImageBitmap(tb.thumb);
             TextView title = card.findViewById(R.id.card_title);
             title.setText(tb.title == null || tb.title.isEmpty() ? tb.url : tb.title);
             title.setTextColor(themeTextColor());
+            title.setTextSize(15f * prefFontScale());
             TextView url = card.findViewById(R.id.card_url);
             url.setText(tb.url == null ? "" : tb.url);
             url.setTextColor(themeHintColor());
-            if (isIncognito()) card.findViewById(R.id.card_incognito).setVisibility(View.VISIBLE);
+            url.setTextSize(12f * prefFontScale());
+            if (isIncognito()) {
+                View inc = card.findViewById(R.id.card_incognito);
+                inc.setVisibility(View.VISIBLE);
+                if (inc instanceof TextView) {
+                    ((TextView) inc).setTextColor(accentColor());
+                    ((TextView) inc).setTextSize(11f * prefFontScale());
+                }
+            }
+            // 1.0.5 (can chinh): icon X goc mau #333333 — tren the toi se
+            // chim; to mau theo chu de de luon nhin thay.
+            View cc = card.findViewById(R.id.card_close);
+            if (cc instanceof ImageButton) ((ImageButton) cc).setColorFilter(themeTextColor());
             card.findViewById(R.id.card_close).setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View vv) {
                     int idx = tabs.indexOf(tb);
@@ -1772,12 +1856,20 @@ public class MainActivity extends Activity {
             public View getView(final int pos, View convertView, ViewGroup parent) {
                 View v = convertView;
                 if (v == null) v = getLayoutInflater().inflate(R.layout.item_tab, parent, false);
+                // 1.0.5: an danh — the luoi den #1A1A1A thay vi nen navy cua
+                // bg_tab_card; chu theo tuy chinh co chu giao dien.
+                if (isIncognito()) v.setBackground(roundedBg(0xFF1A1A1A, 12f));
                 Tab tb = snapshot.get(pos);
                 TextView title = v.findViewById(R.id.tab_title);
                 TextView url = v.findViewById(R.id.tab_url);
                 ImageView thumb = v.findViewById(R.id.tab_thumb);
                 title.setText(tb.title == null || tb.title.isEmpty() ? tb.url : tb.title);
+                title.setTextSize(15f * prefFontScale());
                 url.setText(tb.url == null ? "" : tb.url);
+                url.setTextSize(12f * prefFontScale());
+                // 1.0.5 (can chinh): icon X goc #333333 se chim tren the toi.
+                View tc = v.findViewById(R.id.tab_close);
+                if (tc instanceof ImageButton) ((ImageButton) tc).setColorFilter(0xFFF2EDE3);
                 // Bug #16 (v1.0.0): truoc day chup thumbnail moi lan getView, ke ca
                 // WebView chua attach (tab nen) -> anh trang, giat, ton RAM, khong
                 // recycle. Gio chi chup khi WebView dang attach, cache theo tab.
@@ -1853,6 +1945,7 @@ public class MainActivity extends Activity {
                 Db.Row r = top.get(pos);
                 tv.setText(r.title == null || r.title.isEmpty() ? r.url : r.title);
                 tv.setTextColor(themeTextColor());
+                tv.setTextSize(15f * prefFontScale());
                 return tv;
             }
         };
@@ -1880,10 +1973,14 @@ public class MainActivity extends Activity {
             final Db.Row r = rows.get(i);
             Button b = new Button(this);
             b.setText(r.title == null || r.title.isEmpty() ? r.url : r.title);
-            b.setTextSize(15f);
+            // 1.0.5 (can chinh): nut bookmark nhanh cung co 15sp nhu nut
+            // Google, 1 dong co dau ... thay vi tran 2 dong lech hang.
+            b.setTextSize(15f * prefFontScale());
+            b.setSingleLine(true);
+            b.setEllipsize(android.text.TextUtils.TruncateAt.END);
             b.setTextColor(themeTextColor());
-            GradientDrawable bg = roundedBg(isLightTheme() ? 0xFFFFFFFF : 0xFF1B2A45, 26f);
-            bg.setStroke((int) (1 * d), 0x40C6A15B);
+            GradientDrawable bg = roundedBg(chromeSurfaceColor(), 26f);
+            bg.setStroke((int) (1 * d), isIncognito() ? 0xFF333333 : 0x40C6A15B);
             b.setBackground(bg);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, (int) (52 * d));
@@ -1908,7 +2005,7 @@ public class MainActivity extends Activity {
         if (urlTv != null) {
             urlTv.setText(t != null && t.url != null ? t.url : "");
             urlTv.setTextColor(themeTextColor());
-            urlTv.setBackground(roundedBg(isLightTheme() ? 0xFFEFEAE0 : 0xFF1B2A45, 24f));
+            urlTv.setBackground(roundedBg(chromeSurfaceColor(), 24f));
             urlTv.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { copyCleanLink(); }
             });
@@ -1956,13 +2053,15 @@ public class MainActivity extends Activity {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
         g.setCornerRadius(shapeRadiusDp(16f) * d);
-        g.setColor(isLightTheme() ? 0xFFFFFFFF : 0xFF1B2A45);
+        g.setColor(chromeSurfaceColor());
         tile.setBackground(g);
         if (tile instanceof LinearLayout) {
             LinearLayout ll = (LinearLayout) tile;
             for (int i = 0; i < ll.getChildCount(); i++) {
                 View c = ll.getChildAt(i);
-                if (c instanceof ImageView) ((ImageView) c).setColorFilter(accentColor());
+                // 1.0.5: an danh — icon tile xam nhat (themeTextColor) thay vi
+                // vang gold, hop yeu cau "icon xam nhat/trang".
+                if (c instanceof ImageView) ((ImageView) c).setColorFilter(isIncognito() ? themeTextColor() : accentColor());
                 else if (c instanceof TextView) {
                     ((TextView) c).setTextColor(themeTextColor());
                     ((TextView) c).setTextSize(12f * prefFontScale());
@@ -2392,6 +2491,10 @@ public class MainActivity extends Activity {
                     .setPositiveButton(R.string.userscript_import, new DialogInterface.OnClickListener() {
                         @Override public void onClick(DialogInterface d, int w) { importUserscript(); }
                     })
+                    // 1.0.5: dan script la chay — khong bat buoc chon file nua.
+                    .setNeutralButton(R.string.userscript_paste, new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int w) { showPasteScriptDialog(); }
+                    })
                     .setNegativeButton(R.string.close, null).show();
             return;
         }
@@ -2404,6 +2507,10 @@ public class MainActivity extends Activity {
         final AlertDialog dlg = b.setView(lv)
                 .setPositiveButton(R.string.userscript_import, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { importUserscript(); }
+                })
+                // 1.0.5: dan script la chay — khong bat buoc chon file nua.
+                .setNeutralButton(R.string.userscript_paste, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { showPasteScriptDialog(); }
                 })
                 .setNegativeButton(R.string.close, null)
                 .create();
@@ -2515,6 +2622,117 @@ public class MainActivity extends Activity {
         }
     }
 
+    // 1.0.5: DAN SCRIPT LA CHAY — khong bat buoc chon file .user.js tu bo
+    // nho nua. Hop thoai co 2 o: ten script (tu dien tu @name trong metadata
+    // neu co, neu khong thi tu sinh theo ngay gio) va o code de dan noi dung.
+    // Bam "Luu va chay": ghi file vao thu muc Userscripts nhu cu (de chay o
+    // cac lan mo trang sau), roi CHAY NGAY trong trang hien tai bang
+    // runScriptNow (ton trong @match/@exclude; khong khop thi toast ro).
+    // Nhap bang file SAF van giu nhu lua chon phu. Khong chay trong an danh.
+    private void showPasteScriptDialog() {
+        if (isIncognito()) {
+            Toast.makeText(this, R.string.incognito_no_userscript, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding(40, 20, 40, 10);
+        final EditText nameEt = new EditText(this);
+        nameEt.setHint(R.string.userscript_paste_name_hint);
+        nameEt.setSingleLine(true);
+        lay.addView(nameEt, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (48 * d)));
+        final EditText codeEt = new EditText(this);
+        codeEt.setHint(R.string.userscript_paste_code_hint);
+        codeEt.setMinLines(10);
+        codeEt.setGravity(Gravity.TOP);
+        codeEt.setTypeface(android.graphics.Typeface.MONOSPACE);
+        codeEt.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        codeEt.setVerticalScrollBarEnabled(true);
+        codeEt.setMovementMethod(new android.text.method.ScrollingMovementMethod());
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (320 * d));
+        cp.topMargin = (int) (12 * d);
+        lay.addView(codeEt, cp);
+        new AlertDialog.Builder(this).setTitle(R.string.userscript_paste_title).setView(lay)
+                .setPositiveButton(R.string.userscript_paste_save, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        savePastedScript(nameEt.getText().toString().trim(), codeEt.getText().toString());
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void savePastedScript(String name, String code) {
+        if (code == null) code = "";
+        code = code.trim();
+        if (code.isEmpty()) {
+            Toast.makeText(this, R.string.userscript_paste_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // Ten: nguoi dung nhap > @name trong metadata > tu sinh theo ngay gio.
+        if (name == null || name.isEmpty()) name = extractScriptName(code);
+        if (name == null || name.isEmpty()) {
+            name = "Script " + new java.text.SimpleDateFormat("dd-MM HH:mm", java.util.Locale.getDefault()).format(new java.util.Date());
+        }
+        String fileName = sanitizeScriptFileName(name);
+        try {
+            java.io.File dir = new java.io.File(getExternalFilesDir(null), "Userscripts");
+            if (!dir.exists()) dir.mkdirs();
+            String base = fileName.substring(0, fileName.length() - ".user.js".length());
+            java.io.File f = new java.io.File(dir, fileName);
+            int n = 2;
+            while (f.exists()) {
+                f = new java.io.File(dir, base + "_" + (n++) + ".user.js");
+            }
+            java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+            out.write(code.getBytes("UTF-8"));
+            out.close();
+            loadScripts();
+            Userscript.Script saved = null;
+            for (Userscript.Script sc : scripts) {
+                if (f.getName().equals(sc.fileName)) { saved = sc; break; }
+            }
+            if (saved != null) runScriptNow(saved, true);
+            else Toast.makeText(this, getString(R.string.userscript_imported, f.getName()), Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.userscript_import_fail, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // Doc // @name trong metadata ==UserScript== cua code vua dan.
+    private String extractScriptName(String code) {
+        try {
+            String[] lines = code.split("\n");
+            boolean inMeta = false;
+            for (String line : lines) {
+                String t = line.trim();
+                if (t.startsWith("// ==UserScript==")) { inMeta = true; continue; }
+                if (t.startsWith("// ==/UserScript==")) break;
+                if (inMeta && t.startsWith("// @name ")) {
+                    String n = t.substring("// @name ".length()).trim();
+                    if (!n.isEmpty()) return n;
+                }
+            }
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    // Ten file an toan tu ten script: chi giu chu/so/_/-/. ; ten rong hoac
+    // toan ky tu la thi dung "script"; gioi han 60 ky tu (tru duoi .user.js).
+    private String sanitizeScriptFileName(String name) {
+        String s = name.replaceAll("[^a-zA-Z0-9._-]", "_");
+        s = s.replaceAll("_+", "_");
+        while (s.startsWith("_") || s.startsWith(".")) s = s.substring(1);
+        while (s.endsWith("_") || s.endsWith(".")) s = s.substring(0, s.length() - 1);
+        if (s.isEmpty()) s = "script";
+        if (s.length() > 60) s = s.substring(0, 60);
+        return s + ".user.js";
+    }
+
     private void importScriptFromUri(Uri uri) {
         try {
             String name = "script.user.js";
@@ -2550,6 +2768,193 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, R.string.userscript_import_fail, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    // ================= 1.0.5: dich tai cho trong trang =================
+    // Tiem JS vao WebView, dich tung doan text ngay tren trang hien tai qua
+    // endpoint khong khoa cua Google Translate
+    // (translate.googleapis.com/translate_a/single?client=gtx), thay text tai
+    // cho, luu ban goc de khoi phuc (nut "Xem ban goc"), MutationObserver dich
+    // them noi dung tai dong (cuon vo han / SPA). Khong mo tab moi, khong mo
+    // app khac, khong chuyen sang translate.google.com.
+    // NGUYEN NHAN CU HONG: ban cu chuyen ca tab sang proxy
+    // translate.google.com/translate?sl=auto&tl=vi&u=<url> — Google da khai tu
+    // endpoint nay (chuyen huong ve trang chu Translate) nen bam "Dich trang"
+    // khong co tac dung gi, lai dung kieu "chuyen trang" VXNQR khong muon.
+    // Co che moi: JS gom cac text node chua dich (bo script/style/input,
+    // translate="no"/.notranslate, khong co chu cai), cat doan dai >1800 ky tu
+    // theo cau, gop batch (<=25 doan, <=3500 ky tu) noi bang ky tu rieng
+    // U+E000, goi API, tach ket qua theo dung ky tu do — so luong khong khop
+    // thi bo batch do (giu nguyen goc). Dich xong JS goi ve
+    // NovaBridge.onTranslated('done'/'fail') de toast.
+    // GIOI HAN: chi dich khung chinh (khong dich iframe), khong dich
+    // placeholder/alt/title; trang chan fetch bang CSP hoac mat mang thi
+    // bao loi; JS tat thi khong dich duoc (bao ro).
+    private static final String NOVA_TRANSLATE_JS = """
+(function(){
+  if (window.__novaT) { window.__novaT.translateAll(); return 'already'; }
+  if (!document.body) return 'empty';
+  var SEP = '\\uE000';
+  var API = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=';
+  var LETTER = /[A-Za-z\\u00C0-\\u024F\\u1E00-\\u1EFF]/;
+  var state = { done: new Set(), pairs: [], active: true, inflight: 0, anyOk: false, applied: 0, timer: null, obs: null };
+  window.__novaT = state;
+  function collect(){
+    var out = [];
+    try {
+      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+      var n;
+      while ((n = w.nextNode())) {
+        var p = n.parentElement;
+        if (!p) continue;
+        var tag = p.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || tag === 'OPTION') continue;
+        if (p.isContentEditable) continue;
+        if (p.closest && p.closest('[translate="no"],.notranslate')) continue;
+        var t = n.nodeValue;
+        if (!t || t.trim().length < 2) continue;
+        if (!LETTER.test(t)) continue;
+        if (state.done.has(n)) continue;
+        out.push(n);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function splitText(t){
+    if (t.length <= 1800) return [t];
+    var parts = t.split(/(?<=[.!?\\u3002\\uFF01\\uFF1F])\\s+/);
+    var out = [], cur = '';
+    for (var i = 0; i < parts.length; i++) {
+      if (cur && (cur.length + parts[i].length + 1) > 1800) { out.push(cur); cur = ''; }
+      cur += (cur ? ' ' : '') + parts[i];
+    }
+    if (cur) out.push(cur);
+    return out.length ? out : [t];
+  }
+  function translateBatch(segs, onDone){
+    var joined = '';
+    for (var k = 0; k < segs.length; k++) joined += (k ? SEP : '') + segs[k].text;
+    state.inflight++;
+    fetch(API + encodeURIComponent(joined)).then(function(r){ return r.json(); }).then(function(d){
+      state.inflight--;
+      try {
+        var full = '';
+        var arr = (d && d[0]) ? d[0] : [];
+        for (var i = 0; i < arr.length; i++) { if (arr[i] && arr[i][0]) full += arr[i][0]; }
+        var parts = full.split(SEP);
+        if (parts.length === segs.length) {
+          state.anyOk = true;
+          for (var j = 0; j < segs.length; j++) {
+            var s = segs[j];
+            s.st.parts[s.order] = parts[j];
+            s.st.got++;
+            if (s.st.got === s.st.total) {
+              if (!state.done.has(s.node)) {
+                state.pairs.push({node: s.node, orig: s.node.nodeValue});
+                state.done.add(s.node);
+              }
+              s.node.nodeValue = s.st.parts.join('');
+              state.applied++;
+            }
+          }
+        }
+      } catch (e) {}
+      if (onDone) onDone();
+    }).catch(function(){ state.inflight--; if (onDone) onDone(); });
+  }
+  function translateAll(){
+    if (!state.active) return;
+    var nodes = collect();
+    if (!nodes.length) return;
+    var appliedBefore = state.applied;
+    var segs = [];
+    nodes.forEach(function(n){
+      var chunks = splitText(n.nodeValue);
+      var st = {parts: [], got: 0, total: chunks.length};
+      chunks.forEach(function(c, i){ segs.push({node: n, text: c, st: st, order: i}); });
+    });
+    var batches = [], cur = [], len = 0;
+    segs.forEach(function(s){
+      if (cur.length && (cur.length >= 25 || len + s.text.length > 3500)) { batches.push(cur); cur = []; len = 0; }
+      cur.push(s); len += s.text.length;
+    });
+    if (cur.length) batches.push(cur);
+    var left = batches.length;
+    function oneDone(){
+      if (--left <= 0) {
+        if (state.applied > appliedBefore) notify('done');
+        else if (!state.anyOk && state.inflight === 0) notify('fail');
+      }
+    }
+    batches.forEach(function(b){ translateBatch(b, oneDone); });
+  }
+  function notify(status){
+    try { if (window.NovaBridge && window.NovaBridge.onTranslated) window.NovaBridge.onTranslated(status); } catch (e) {}
+  }
+  state.translateAll = translateAll;
+  state.restore = function(){
+    state.active = false;
+    try { if (state.obs) state.obs.disconnect(); } catch (e) {}
+    if (state.timer) clearTimeout(state.timer);
+    for (var i = 0; i < state.pairs.length; i++) {
+      try { state.pairs[i].node.nodeValue = state.pairs[i].orig; } catch (e) {}
+    }
+    state.pairs = [];
+    state.done.clear();
+    delete window.__novaT;
+  };
+  try {
+    state.obs = new MutationObserver(function(){
+      if (!state.active) return;
+      if (state.timer) clearTimeout(state.timer);
+      state.timer = setTimeout(function(){ translateAll(); }, 800);
+    });
+    state.obs.observe(document.body, {childList: true, subtree: true});
+  } catch (e) {}
+  if (!collect().length) return 'empty';
+  translateAll();
+  return 'ok';
+})();
+""";
+
+    private void translatePage() {
+        // 1.0.3 (bug #116): dich gui noi dung trang sang may chu ben thu ba —
+        // van giu chan o an danh.
+        if (isIncognito()) {
+            Toast.makeText(this, R.string.incognito_no_translate, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Tab t = cur();
+        if (t == null || t.wv == null || t.url == null || !t.url.startsWith("http")) {
+            Toast.makeText(this, R.string.translate_no_page, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!prefJs()) {
+            Toast.makeText(this, R.string.translate_need_js, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        translatedFrom = t.url;
+        t.wv.evaluateJavascript(NOVA_TRANSLATE_JS, new ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) {
+                if (v != null && v.contains("empty")) {
+                    translatedFrom = null;
+                    Toast.makeText(MainActivity.this, R.string.translate_empty, Toast.LENGTH_SHORT).show();
+                } else {
+                    // 'ok' (lan dau) hoac 'already' (bam lai de dich noi dung
+                    // moi): ket qua that bao qua NovaBridge.onTranslated.
+                    Toast.makeText(MainActivity.this, R.string.translate_started, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+    }
+
+    private void restoreTranslation() {
+        Tab t = cur();
+        if (t != null && t.wv != null && translatedFrom != null) {
+            t.wv.evaluateJavascript("(function(){if(window.__novaT){window.__novaT.restore();return 'ok';}return 'no';})()", null);
+        }
+        translatedFrom = null;
+        Toast.makeText(this, R.string.translate_back_done, Toast.LENGTH_SHORT).show();
     }
 
     // ================= Dialog: cai dat / gioi thieu =================
@@ -2613,7 +3018,7 @@ public class MainActivity extends Activity {
         // kieu tab / co chu / nen trang chu / hieu ung / mat do ap ngay.
         TextView uiTitle = new TextView(this);
         uiTitle.setText("\n" + getString(R.string.ui_section));
-        uiTitle.setTextSize(16);
+        uiTitle.setTextSize(16f * prefFontScale());
         lay.addView(uiTitle);
         final String[] barStyles = {getString(R.string.ui_bar_dock), getString(R.string.ui_bar_classic)};
         addSettingButton(lay, getString(R.string.ui_bar_style) + ": " + barStyles[prefBarStyle()],
@@ -2782,6 +3187,9 @@ public class MainActivity extends Activity {
     private void addSettingButton(LinearLayout lay, String text, View.OnClickListener l) {
         Button b = new Button(this);
         b.setText(text);
+        // 1.0.5 (can chinh): nut cai dat cung co 15sp (theo tuy chinh co chu
+        // giao dien), cung chieu cao mac dinh cua Button nen cac hang deu nhau.
+        b.setTextSize(15f * prefFontScale());
         b.setOnClickListener(l);
         lay.addView(b);
     }
@@ -2789,6 +3197,8 @@ public class MainActivity extends Activity {
     private void addSettingCheck(LinearLayout lay, int labelRes, final String key, boolean checked, final Runnable after) {
         final CheckBox cb = new CheckBox(this);
         cb.setText(labelRes);
+        // 1.0.5 (can chinh): dong check cung co 15sp nhu nut cai dat.
+        cb.setTextSize(15f * prefFontScale());
         cb.setChecked(checked);
         cb.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

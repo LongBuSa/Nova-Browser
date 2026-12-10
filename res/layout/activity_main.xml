@@ -86,11 +86,12 @@
                 android:textStyle="bold" />
         </FrameLayout>
 
-        <!-- O tim kiem / dia chi trong dock (44dp), bam de mo man tim kiem. -->
+        <!-- O tim kiem / dia chi trong dock (56dp — 1.0.5: cao bang 2 vung
+             nut 2 ben de 3 vung trong dock deu nhau), bam de mo man tim kiem. -->
         <LinearLayout
             android:id="@+id/dock_search"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="56dp"
             android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="horizontal"
@@ -124,14 +125,21 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Nut Menu (56dp). -->
-        <ImageButton
-            android:id="@+id/btn_menu"
+        <!-- Nut Menu (56dp — 1.0.5: giong nut Tab, khung 56dp + nut 48dp
+             can giua de 2 nut 2 dau dock doi xung nhau). -->
+        <FrameLayout
             android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/menu_settings"
-            android:src="@drawable/ic_menu" />
+            android:layout_height="56dp">
+
+            <ImageButton
+                android:id="@+id/btn_menu"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/menu_settings"
+                android:src="@drawable/ic_menu" />
+        </FrameLayout>
     </LinearLayout>
 
     <!-- Man tim kiem toan man hinh (overlay). -->
