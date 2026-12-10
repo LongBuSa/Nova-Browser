@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bug #5 (v1.0.0): icon cu la 4 vach ngang, giong het ic_menu -> thanh cong cu
+     duoi hien 2 nut hamburger canh nhau. Icon moi: 2 tab chong nhau (hinh chu nhat
+     truoc day + vien tren/trai cua tab sau), phan biet ro voi nut menu. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24" android:tint="#FFFFFF"><path android:fillColor="#FFFFFF" android:pathData="M6,3h13v2H8v11H6V3z"/><path android:fillColor="#FFFFFF" android:pathData="M4,8h13a1,1 0 0,1 1,1v10a1,1 0 0,1 -1,1H5a1,1 0 0,1 -1,-1V9a1,1 0 0,1 1,-1z"/></vector>

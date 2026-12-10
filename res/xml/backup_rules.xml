@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.3 (bug #126): sao luu dam may (Auto Backup) mac dinh gom ca thu muc
+     du lieu WebView — ke ca thu muc rieng cua phien an danh
+     (app_webview_incognito) neu du lieu con sot lai. Loai han 2 thu muc nay
+     khoi backup; dau trang/lich su (nova.db) van duoc sao luu binh thuong. -->
+<full-backup-content>
+    <exclude domain="file" path="app_webview" />
+    <exclude domain="file" path="app_webview_incognito" />
+</full-backup-content>

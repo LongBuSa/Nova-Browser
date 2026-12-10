@@ -1,0 +1,14 @@
+# Keystore ky release — KHONG day len repo cong khai
+*.keystore
+*.jks
+# Mat khau keystore local — KHONG day len repo cong khai
+keystore.pass
+# File sinh ra khi build
+build/
+*.apk
+*.idsig
+# Toolchain tai ve (JDK 21 + android.jar) — tai lai theo README.md
+tools/
+# File tam
+*.tmp
+*.bak

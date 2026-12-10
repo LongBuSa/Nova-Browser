@@ -1,0 +1,787 @@
+# Nova Browser 1.0.0 — Ghi chú build
+
+**Nhà phát triển: LongBuSa — Telegram: @longbusa (https://t.me/longbusa)**
+Package: `vn.vxnqr.nova` • Version: 1.0.0 (versionCode 1) • minSdk 24, targetSdk 34
+
+## Kết quả cuối
+
+| Hạng mục | Giá trị |
+|---|---|
+| APK release | **75.064 byte** (~73 KB) |
+| SHA-256 | `8204c5f57ba5c4cce0bf0ea5d9bb8735b519f2ed11ff0e04de8c818c0fb24042` |
+| Mục tiêu ≤ 1 MB (1.048.576 byte) | **ĐẠT — chỉ bằng 7,2% ngân sách** |
+| classes.dex | 94.428 byte (nén còn 44.126), 674 method, 77 class — single dex |
+| resources.arsc | 10.776 byte |
+| AndroidManifest.xml | 3.900 byte |
+| Icon | 1.427 byte |
+| Chữ ký | apksigner v2 **true**, v3 **true**, 1 signer, cert CN=LongBuSa |
+| testzip | OK |
+| aapt2 dump badging | package vn.vxnqr.nova, sdk 24, target 34, MainActivity launchable |
+| Trạng thái test | **Chưa test trên máy thật** (không có thiết bị/emulator) |
+
+## So sánh kích thước
+
+| Trình duyệt | Kích thước APK | Công nghệ chính |
+|---|---|---|
+| **Nova Browser 1.0.0** | **75.064 byte** | Pure Java, 0 thư viện, WebView hệ thống |
+| Velo Browser | 1.361.743 byte (~1,3 MB) | Kotlin, Material 3 |
+| Yue Browser | ~5,1 MB | Kotlin + Rust |
+
+Nova nhẹ hơn Velo **~18 lần**, nhẹ hơn Yue **~68 lần**.
+
+## So sánh tính năng (trung thực)
+
+| Tính năng | Nova | Velo | Yue |
+|---|---|---|---|
+| Đa tab + chuyển tab có thumbnail | Có | Có | Có |
+| Chặn quảng cáo | Có (~450 host tự biên, binary search) | Có (~104k luật) | Có (adblock-rust, 21k luật) |
+| Chặn popup + đếm quảng cáo đã chặn | Có | Có | Có |
+| Tab ẩn danh (process riêng + FLAG_SECURE) | Có | Có | Có |
+| Tải file + bắt link media (mp4/m3u8/mp3/webm) | Có (DownloadManager) | Có (4 luồng) | Có (HLS downloader) |
+| Chế độ máy tính (đổi User-Agent) | Có | Có | Có |
+| Cỡ chữ 50–200% | Có | Có | Có |
+| Chế độ đọc | Có (JS trích xuất) | Có | Có |
+| Xem mã nguồn trang | Có | Có | Có |
+| Tìm trong trang | Có | Có | Có |
+| Dấu trang + lịch sử (SQLite) | Có | Có | Có |
+| Gợi ý tìm kiếm (Google Suggest) | Có | Có | Có |
+| Chọn công cụ tìm kiếm (Google/DuckDuckGo/Bing/Cốc Cốc) | Có | Có | Có |
+| Giao diện tối / AMOLED + màu nhấn + theme-color | Có | Có | Có |
+| PiP + phát nhạc nền | Có | Có | Có |
+| Tạo mã QR offline (encoder thuần Java tự viết) | Có | Có | Có |
+| Quét mã QR | Qua intent app quét ngoài | Có | Có (camera tích hợp) |
+| Dịch trang | Có (Google Translate proxy) | Có | Có |
+| Userscript .user.js (@match, document-start/end) | Có | Có | Có |
+| Lưu mật khẩu (AndroidKeyStore AES-256-GCM) | Có | Có | Có (vault) |
+| Kiểm tra cập nhật OTA (GitHub Releases API) | Có (code sẵn; repo chưa publish release nên sẽ báo lỗi kiểm tra) | Có | Có |
+| Dọn link sạch (xóa utm/fbclid/gclid...) | Có | Có | Có |
+| Lưu trang offline .mht | Có | Có | Có |
+| Chụp ảnh màn hình | Có | Có | Có |
+| In / Lưu PDF | Có | Có | Có |
+| Xem/sửa/xóa cookie | Có | Có | Có |
+| Thông tin trang | Có | Có | Có |
+| Kéo xuống làm mới (tự viết) | Có | Có | Có |
+| Đồng bộ Google Drive | Không (đã cắt) | **Có** | Không |
+| DoH / DoT / VPN | Không (đã cắt) | Có (DoH) | Có (DoH VPN Rust) |
+| Tải video đa luồng / HLS chuyên dụng | Không (chỉ DownloadManager 1 luồng) | **Có (4 luồng)** | **Có (HLS)** |
+| Quét QR bằng camera tích hợp | Không (intent app ngoài) | Có | **Có** |
+| Engine chặn quảng cáo Rust 21k luật | Không (danh sách host gọn) | Không | **Có** |
+
+**Kết luận trung thực:** Nova thắng áp đảo về kích thước và độ gọn (0 thư viện, khởi động nhẹ),
+đủ đầy đủ tính năng duyệt web hằng ngày. Nova thua Velo/Yue ở: luật chặn quảng cáo ít hơn
+nhiều (~450 host so với 21k–104k luật), không có DoH/VPN, không đồng bộ Drive, tải video
+chỉ 1 luồng qua DownloadManager, quét QR phải nhờ app ngoài.
+
+## Tính năng đã cắt và lý do
+
+1. **DoH/DoT VPN thật** — cần native VPN service + thư viện mạng, vượt ngân sách 1 MB.
+2. **Đồng bộ Google Drive** — cần Google Play Services / thư viện OAuth, nặng và cần tài khoản.
+3. **Engine chặn quảng cáo Rust (21k luật)** — cần native .so Rust, phá vỡ mục tiêu pure Java 0 native.
+4. **Quét QR bằng camera tích hợp** — cần CameraX/ML Kit hoặc ZXing (thư viện ngoài); thay bằng
+   intent tới app quét ngoài nếu máy có. Tạo mã QR thì vẫn làm offline bằng encoder thuần Java.
+
+## Tính năng đã có (đầy đủ)
+
+Đa tab + chuyển tab có thumbnail; thanh công cụ dưới đáy + thanh địa chỉ trên cùng
+(sao chép/chia sẻ/sửa link); chặn quảng cáo host-list + chặn popup + đếm số đã chặn;
+tab ẩn danh process riêng `:incognito` + FLAG_SECURE; tải file DownloadManager + bắt link
+media hỏi tải; chế độ máy tính; cỡ chữ 50–200%; chế độ đọc; xem mã nguồn; tìm trong trang;
+dấu trang + lịch sử SQLite; gợi ý tìm kiếm Google Suggest; 4 công cụ tìm kiếm; giao diện
+tối/AMOLED + 6 màu nhấn + đồng bộ theme-color; PiP + phát nhạc nền; tạo QR offline;
+quét QR qua intent; dịch trang; userscript .user.js; lưu mật khẩu KeyStore AES/GCM;
+kiểm tra cập nhật OTA; dọn link sạch; lưu .mht; chụp màn hình; in/lưu PDF; cookie;
+thông tin trang; kéo xuống làm mới tự viết. Giao diện tiếng Việt chuẩn, có dấu đầy đủ.
+
+## QR encoder — đã kiểm chứng
+
+Encoder QR thuần Java tự viết (`QRCode.java`, byte mode UTF-8, EC level M, version 1–10).
+Đã kiểm chứng bằng 2 decoder độc lập: **OpenCV QRCodeDetector 5/5** và **ZXing 5/5**
+(trong đó có link Telegram https://t.me/longbusa, google.com, HELLO WORLD, link GitHub
+dài 56 ký tự, URL dài 117 ký tự lên tới version 7). Codewords đối chiếu khớp hoàn toàn
+với thư viện Reed-Solomon chuẩn; format bits đối chiếu khớp bảng BCH.
+
+Lưu ý kỹ thuật: mask 4 bị loại khỏi lựa chọn mask — mã V1 + mask 4 tuy hợp lệ theo
+chuẩn (ZXing đọc được) nhưng OpenCV QRCodeDetector không nhận diện được. Encoder chỉ
+dùng 7 mask còn lại, vẫn đúng chuẩn QR.
+
+## Toolchain (nguồn tải, phiên bản)
+
+- **JDK Temurin 21.0.13.1+2** (javac + keytool + jar): tải từ
+  https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse
+  (tarball 199 MB), giải nén vào `tools/jdk-21.0.13.1+2/`. Máy build ban đầu không có
+  java/javac trên PATH.
+- **android.jar API 34** (targetSdk 34): tải từ
+  https://github.com/Sable/android-platforms/raw/master/android-34/android.jar (26 MB),
+  đặt tại `tools/android.jar`. Link platform-34 chính thức của Google
+  (dl.google.com/android/repository/platform-34_r01.zip) trả 404 nên dùng nguồn này.
+- **Build-tools android-14** (aapt2, d8, apksigner, zipalign, dexdump): có sẵn tại
+  `~/workspace/builds/PTG_LongBusa_Cleaned/micubase/tools/android-14/`.
+- **Keystore mới riêng cho Nova**: `nova-release.keystore`, alias `nova`,
+  CN=LongBuSa, O=Nova Browser, C=VN, RSA 2048, hạn 10.000 ngày.
+  **Không dùng lại keystore của dự án Play Together.** Mật khẩu keystore KHÔNG
+  ghi trong source: `build.sh` đọc từ biến môi trường `NOVA_KEYSTORE_PASS`
+  hoặc file local `keystore.pass` (có trong `.gitignore`), tự sinh ngẫu nhiên
+  nếu chưa có.
+
+## Vấn đề gặp khi build (đã xử lý)
+
+1. `PrintManager` nằm ở package `android.print`, không phải `android.app` — sửa import.
+2. d8 cần `java` trên PATH — build.sh export `tools/jdk-.../bin` vào PATH.
+3. **d8 crash NPE với class do javac 21 biên dịch**: javac 21 sinh attribute
+   `MethodParameters` có tên null cho tham số synthetic `this$0` của inner class,
+   d8 8.2.2-dev NPE khi đọc. Đã viết `strip_mp.py` (parse định dạng .class, gỡ
+   attribute MethodParameters khỏi method, giữ nguyên bytecode) — chạy giữa javac
+   và d8, gỡ 58 attribute. Không ảnh hưởng runtime.
+4. `jar uf` trong subshell sau `cd build/dex` — dùng `jar` từ PATH thay vì đường
+   dẫn tương đối.
+
+## Build lại
+
+```bash
+cd ~/workspace/builds/NovaBrowser
+./build.sh
+# -> NovaBrowser-v1.0.0.apk (75.064 byte), apksigner verify v2/v3 true
+```
+
+Yêu cầu: `tools/jdk-21.0.13.1+2/` và `tools/android.jar` phải có sẵn (không đóng gói
+trong source zip vì nặng ~225 MB; xem README để tải lại). Keystore `nova-release.keystore`
+không có trong zip — build.sh tự tạo keystore mới nếu chưa có (cùng alias/mật khẩu).
+
+## Hạn chế / chưa làm
+
+- **Chưa test trên máy thật** — không có thiết bị/emulator. Build biên dịch sạch,
+  ký hợp lệ, badging/dex đúng, nhưng chưa chạy thử giao diện/WebView trên Android thật.
+- OTA check trỏ tới repo `vxnqr/NovaBrowser` trên GitHub — repo chưa tồn tại/publish
+  release nên hiện tại sẽ báo "Không kiểm tra được cập nhật". Code OTA đã đầy đủ,
+  chỉ cần publish release với tag `vX.Y.Z`.
+- Chụp màn hình dùng `MediaStore.Images.Media.insertImage` (deprecated từ API 29
+  nhưng vẫn chạy mọi API); thumbnail tab dùng `WebView.draw()` (chụp nội dung đang
+  hiển thị).
+- Mật khẩu lưu bằng KeyStore trên máy; nếu KeyStore không khả dụng (một số máy ảo)
+  thì lưu im lặng thất bại (code đã bắt exception).
+
+---
+
+# Nova Browser 1.0.1 — Sửa bug theo ảnh chụp máy thật + rà soát toàn bộ code
+
+Ngày: 2026-12-11. VXNQR cài 1.0.0 lên máy thật, gửi 2 ảnh chụp màn hình
+(about:home và https://m.youtube.com/). Mọi bug dưới đây đều được xác minh nguyên
+nhân thật trong code (đọc code + pixel-sample ảnh) trước khi sửa — không đoán mò.
+
+## Kết quả cuối v1.0.1
+
+| Hạng mục | Giá trị |
+|---|---|
+| APK release | **79.163 byte** (~77 KB) |
+| SHA-256 | `3bfd4369c5fae42b38895d5b1bdcf6993a692d5d227c7e99b3480769877e025f` |
+| versionCode / versionName | 2 / 1.0.1 |
+| Mục tiêu ≤ 1 MB (1.048.576 byte) | **ĐẠT — chỉ bằng 7,5% ngân sách** |
+| Chữ ký | apksigner v2 **true**, v3 **true**, 1 signer, cert CN=LongBuSa |
+| testzip | OK |
+| aapt2 dump badging | package `vn.vxnqr.nova`, versionCode 2, versionName 1.0.1, sdk 24, target 34, MainActivity launchable |
+| So với 1.0.0 (75.064 byte) | +4.099 byte (thêm code sửa bug, vẫn nhẹ hơn Velo ~17 lần, nhẹ hơn Yue ~64 lần) |
+| Trạng thái test | **Chưa test trên máy thật** (không có thiết bị/emulator) |
+
+## Bug thấy trên ảnh chụp màn hình
+
+### Bug #1 — Toast "Đã chặn 147 quảng cáo • 399 luật" hiện ngay trên about:home
+- **Nguyên nhân thật (2 lớp):** (a) `tab.blocked` chỉ reset trong `loadInTab()`; `goHome()` dùng
+  `loadDataWithBaseURL` trực tiếp, Back/Forward không qua `loadInTab` nên bộ đếm tích lũy
+  cả tab — người dùng xem YouTube (~147 request bị chặn) rồi Back về trang chủ, số 147
+  vẫn nằm đó. (b) Danh sách chặn v1.0.0 quá rộng: chặn cả CDN/hạ tầng (`gstatic.com`,
+  `fonts.googleapis.com`, `cloudfront.net`, `akamai.com`...) và cả trang web nguyên
+  (`facebook.com`, `youtube-nocookie.com`, `spotify.com`...) nên vừa phá trang vừa thổi
+  phồng số đếm; lại có host trùng lặp nên "399 luật" cũng sai.
+- **Cách sửa:** `AdBlock.java` viết lại — chỉ còn **277 host quảng cáo/theo dõi thật**,
+  đã kiểm chứng bằng script (0 trùng, 0 host cấm, đủ host quảng cáo chính). `onPageStarted`
+  reset `tab.blocked = 0` theo từng trang (kể cả link trong trang và Back/Forward, đồng bộ
+  `synchronized (tab)`). Chuỗi toast đổi thành "Đã chặn %1$d quảng cáo **trên trang này**".
+  Tắt/bật chặn quảng cáo cũng reset đếm về 0.
+
+### Bug #2 — YouTube hiện thành danh sách chữ là các URL thô (nghiêm trọng nhất)
+- **Nguyên nhân thật (2 lớp, đều trong dropdown gợi ý):** (a) `suggestList` (ListView dưới
+  thanh địa chỉ) tự mở lại sau mỗi lần tải trang: `addressBar.setText(url)` trong
+  `onPageStarted`/`onPageFinished`/`switchTab` kích hoạt `TextWatcher` → 300 ms sau
+  `fetchSuggest(url)` → Google Suggest trả về các gợi ý hoàn thiện URL → `showSuggest()`
+  hiện list mà không kiểm tra focus. List `wrap_content` ~11 dòng che gần hết WebView,
+  chỉ còn thanh điều hướng dưới của chính YouTube ló ra. (b) `parseSuggest()` hỏng: trích
+  **mọi** chuỗi trong ngoặc kép sau chuỗi đầu của JSON Suggest
+  `["q", ["s1"...], [...], {"google:suggestsubtypes": [...]}]`, kể cả key metadata —
+  đó là lý do dòng "google:suggestsubtypes" và các URL thừa xuất hiện.
+- **Cách sửa:** `parseSuggest()` chỉ đọc đúng mảng thứ 2 của JSON, bỏ key `google:*`,
+  giải escape `\uXXXX` đúng, tối đa 8 gợi ý. `showSuggest()` chỉ hiện khi thanh địa chỉ
+  còn focus **và** chữ hiện tại vẫn khớp đúng query vừa fetch (chặn kết quả race/query cũ);
+  `TextWatcher` chỉ fetch khi `addressBar.hasFocus()`; `onPageStarted`/`switchTab`/
+  `navigate`/`goHome` đều ẩn list; chiều cao list giới hạn 320dp. Đã loại các giả thuyết
+  khác: `shouldInterceptRequest` chỉ chặn request không phải main-frame; JavaScript bật;
+  chế độ đọc không tự chạy; `Util.isMediaUrl` chỉ khớp đuôi file nên URL `videoplayback`
+  của YouTube không trigger dialog media.
+
+### Bug #3 — Trang chủ khoảng trống khổng lồ phía dưới, hint ô tìm kiếm bị cắt/lệch
+- **Nguyên nhân:** `homeHtml()` chỉ padding trên, nội dung dồn lên đầu, ~60% màn hình trống;
+  input thiếu `box-sizing:border-box` nên tràn; `autofocus` làm con trỏ đè lên chữ đầu của
+  hint; màu nền/chữ hardcode sáng, không theo dark theme; quick link YouTube trỏ
+  `www.youtube.com` thay vì `m.youtube.com`.
+- **Cách sửa:** trang chủ viết lại bằng flexbox căn giữa dọc, khoảng cách cân đối, input
+  `box-sizing:border-box`, bỏ `autofocus`, màu theo theme (sáng/tối/AMOLED), quick link
+  `https://m.youtube.com`, nút truy cập nhanh gọn, đồng bộ.
+
+### Bug #4 — Status bar xanh dương sáng trong khi toolbar đen
+- **Nguyên nhân:** `applyThemeColor()` chỉ đổi màu 2 toolbar theo `theme-color` của trang
+  (YouTube là `#0f0f0f`), không bao giờ chạm status bar (giữ `colorPrimaryDark` = accent
+  xanh `#2196F3`); khi trang không có theme-color cũng không khôi phục màu accent nên sau
+  khi Back từ YouTube về trang chủ toolbar vẫn đen. `styles.xml` còn đặt `colorPrimaryDark`
+  là màu nền tối trong khi `colorPrimary` là xanh, lệch nhau ngay từ lúc khởi động.
+- **Cách sửa:** thêm `applyBarColors(int)` đổi **cả 2 toolbar + status bar** cùng một màu,
+  kèm icon status bar sáng/tối theo độ sáng màu (`isLightColor`); `applyThemeColor()` có
+  race-guard (`t != cur()` thì bỏ), khôi phục màu accent khi trang không có theme-color
+  hoặc parse lỗi; `styles.xml` đặt `colorPrimaryDark` = `accent_blue` ở cả Dark và Amoled;
+  `onCreate` dùng `applyBarColors(accentColor())`. Nền dropdown gợi ý đổi từ trắng cứng
+  `#FFFFFF` sang `?android:attr/colorBackground` theo theme.
+
+## Bug tìm thêm khi rà soát toàn bộ code
+
+### Bug #5 — Hai nút hamburger giống hệt nhau ở thanh công cụ dưới
+- **Nguyên nhân:** `ic_tabs.xml` (4 vạch ngang) và `ic_menu.xml` (3 vạch ngang) đều là icon
+  vạch ngang, nhìn không phân biệt được.
+- **Cách sửa:** vẽ lại `ic_tabs.xml` thành 2 tab chồng nhau (hình chữ nhật trước + viền
+  trên/trái của tab sau).
+
+### Bug #6 — contentDescription sai
+- **Nguyên nhân:** `btn_back`, `btn_forward`, `btn_home` đều ghi
+  `contentDescription="@string/menu_refresh"` ("Tải lại trang").
+- **Cách sửa:** thêm string `nav_back`/`nav_forward`/`nav_home` ("Quay lại"/"Tiến tới"/
+  "Trang chủ") và gán đúng từng nút.
+
+### Bug #7 — Đóng tab nhảy sai tab
+- **Nguyên nhân:** `closeTab()` dùng `if (currentTab >= idx) currentTab--` nên đóng tab
+  **sau** tab hiện tại cũng làm `currentTab` giảm, nhảy về tab trước.
+- **Cách sửa:** chỉ giảm khi đóng tab **trước** tab hiện tại; đóng tab hiện tại thì giữ
+  chỉ số (tab kế tiếp thế chỗ).
+
+### Bug #8 — PiP không hoạt động
+- **Nguyên nhân:** manifest thiếu `android:supportsPictureInPicture="true"` nên
+  `enterPictureInPictureMode()` trả false trên API 26+; code cũ không kiểm tra kết quả
+  nên nút PiP bấm xong im lặng.
+- **Cách sửa:** thêm thuộc tính vào manifest; `enterPip()` kiểm tra boolean trả về và
+  toast `pip_fail` khi thất bại.
+
+### Bug #9 — Lịch sử trùng lặp
+- **Nguyên nhân:** `onPageFinished` gọi `db.addHistory` mỗi lần tải xong, kể cả reload
+  và Back/Forward, không khử trùng.
+- **Cách sửa:** `Db.addHistory` xóa dòng cùng URL trước khi chèn.
+
+### Bug #10 — Userscript / helper mật khẩu chạy nhầm tab
+- **Nguyên nhân:** `runScripts()` và `injectPasswordHelper()` dùng `cur()` (tab hiện tại)
+  thay vì tab vừa tải xong; đổi tab nhanh trong lúc tải làm script chạy nhầm tab.
+- **Cách sửa:** truyền đúng `Tab` vào cả hai hàm (`runScripts(Tab, url, start)`,
+  `injectPasswordHelper(Tab, url)`).
+
+### Bug #11 — Helper mật khẩu chạy trong tab ẩn danh
+- **Nguyên nhân:** `injectPasswordHelper` + `NovaBridge.savePass` vẫn chạy trong
+  `IncognitoActivity`, hỏi lưu mật khẩu từ phiên ẩn danh.
+- **Cách sửa:** bỏ qua helper khi `isIncognito()`.
+
+### Bug #12 — Race khi đổi màu theme theo trang
+- **Nguyên nhân:** callback `evaluateJavascript` bất đồng bộ; nếu người dùng đổi tab trước
+  khi callback về thì màu của tab cũ áp lên toolbar.
+- **Cách sửa:** race-guard `t != cur()` thì bỏ qua kết quả.
+
+### Bug #13 — Back không đóng dropdown gợi ý
+- **Nguyên nhân:** `onBackPressed` đi thẳng vào `WebView.goBack()` dù `suggestList` đang mở.
+- **Cách sửa:** Back đóng dropdown trước, chỉ khi list đã ẩn mới đi tiếp lịch sử WebView.
+
+### Bug #14 — Link `target=_blank` không bao giờ mở
+- **Nguyên nhân:** `onCreateWindow` return false cả hai nhánh, kể cả khi tắt chặn popup.
+- **Cách sửa:** khi tắt chặn popup, mở popup vào tab mới qua `WebViewTransport`.
+
+### Bug #15 — Nút "Tiếp" trong Tìm trong trang
+- **Nguyên nhân:** nút "Tiếp" gọi `findAllAsync` lại từ đầu thay vì `findNext(true)`.
+- **Cách sửa:** lần đầu `findAllAsync`, các lần sau `findNext(true)` (cờ `searched`); thêm
+  `FindListener` toast khi không có kết quả; đóng dialog thì `clearMatches()` + gỡ listener.
+
+### Bug #16 — Thumbnail tab trắng / giật / tốn RAM
+- **Nguyên nhân:** `captureThumb` vẽ WebView chưa attach (tab nền) → bitmap trắng; gọi lại
+  mỗi lần `getView` không cache, không recycle.
+- **Cách sửa:** chỉ chụp khi WebView đã attach và có kích thước, cache bitmap theo `Tab.thumb`,
+  recycle thumbnail cũ khi trang tải xong hoặc đóng tab.
+
+### Bug #17 — Kéo làm mới cướp touch / spinner tắt sai lúc
+- **Nguyên nhân:** `PullRefreshLayout.onInterceptTouchEvent` giữ luồng touch, không trả lại
+  WebView khi người dùng kéo ngược lên; spinner ẩn sau delay cố định 1200 ms dù trang
+  chưa tải xong.
+- **Cách sửa:** hủy kéo và trả touch stream khi kéo ngược qua điểm bắt đầu; bỏ delay 1200 ms,
+  spinner chỉ tắt khi `onPageFinished`/`onReceivedError`.
+
+### Bug #18 — Lỗi tải trang chính không báo gì trên API 23+
+- **Nguyên nhân:** chỉ override `onReceivedError` bản 3 tham số (deprecated); từ API 23 hệ
+  thống gọi bản `WebResourceRequest`/`WebResourceError` thay thế.
+- **Cách sửa:** override thêm bản API 23+, chỉ báo lỗi main-frame.
+
+### Bug #19 — Tải file thất bại im lặng trên API 24–28
+- **Nguyên nhân:** `DownloadManager` cần quyền runtime `WRITE_EXTERNAL_STORAGE` trên
+  API < 29 nhưng `downloadFile` không xin quyền.
+- **Cách sửa:** xin quyền khi cần, lưu `pendingDownloadUrl`, tải tiếp trong
+  `onRequestPermissionsResult` khi được cấp.
+
+### Bug #20 — Link ngoài mở đè lên trang đang xem
+- **Nguyên nhân:** `onNewIntent` gọi `navigate()` vào tab hiện tại, mất trang đang xem.
+- **Cách sửa:** mở link ngoài vào tab mới.
+
+### Bug #25 — So sánh version cập nhật sai
+- **Nguyên nhân:** `checkUpdate` dùng `found.replace("v", "")` — xóa **mọi** chữ 'v' trong tag.
+- **Cách sửa:** `stripV()` chỉ bỏ prefix "v" đầu tag.
+
+### Bug #26 — Lưu offline toast "đã lưu" trước khi biết kết quả
+- **Nguyên nhân:** `saveWebArchive` chạy bất đồng bộ, code cũ toast thành công ngay cả khi
+  lưu thất bại.
+- **Cách sửa:** dùng bản `saveWebArchive` có callback (API 21+), toast theo kết quả thật.
+
+### Bug #27 — Chụp màn hình dùng API deprecated
+- **Nguyên nhân:** `MediaStore.Images.Media.insertImage` deprecated từ API 29.
+- **Cách sửa:** API 29+ dùng MediaStore API với `RELATIVE_PATH` `Pictures/Nova`; API cũ
+  giữ `insertImage`.
+
+### Bug #31 — Chế độ đọc hiện chữ tiếng Việt dạng `\uXXXX`
+- **Nguyên nhân:** `evaluateJavascript` trả chuỗi JSON-escape; code cũ chỉ xử lý `\n`, `\"`,
+  `\\` nên ký tự tiếng Việt dạng `\uXXXX` hiện nguyên.
+- **Cách sửa:** thêm `unescapeJson()` giải đúng `\uXXXX`, `\n`, `\t`, `\r`, `\"`, `\\`, `\/`.
+
+### Bug #34 — Đóng tab cuối thoát luôn app
+- **Nguyên nhân:** đóng tab cuối gọi `finish()` ngay cả khi mở từ màn chuyển tab.
+- **Cách sửa:** đóng tab cuối thì về trang chủ thay vì thoát app.
+
+### Bug #46 — Quản lý cookie chỉ xem + xóa hết, không sửa được
+- **Nguyên nhân:** ghi chú 1.0.0 nói "xem/sửa/xóa cookie" nhưng code chỉ xem và xóa hết.
+- **Cách sửa:** thêm nút "Thêm / sửa cookie" (`CookieManager.setCookie` + `flush()`).
+
+### Bug #49 — Bộ đếm quảng cáo mất đếm do race
+- **Nguyên nhân:** `shouldInterceptRequest` chạy trên nhiều thread, `tab.blocked++` không
+  đồng bộ có thể mất đếm.
+- **Cách sửa:** tăng đếm trong `synchronized (tab)`.
+
+### Bug #50 — Ghi SQLite trên UI thread gây giật
+- **Nguyên nhân:** `onPageFinished` ghi lịch sử trực tiếp trên UI thread mỗi lần tải xong.
+- **Cách sửa:** ghi lịch sử trên thread nền.
+
+### Bug #53 — Vào PiP mà thanh công cụ vẫn hiện trong cửa sổ PiP
+- **Nguyên nhân:** không ẩn toolbar khi vào chế độ PiP.
+- **Cách sửa:** override `onPictureInPictureModeChanged`, ẩn/hiện 2 toolbar theo trạng thái PiP.
+
+### Bug #55 — Mở màn hình tải xuống có thể crash
+- **Nguyên nhân:** `M_DOWNLOADS` gọi `startActivity(ACTION_VIEW_DOWNLOADS)` không try/catch;
+  máy không có app xử lý intent này sẽ `ActivityNotFoundException`.
+- **Cách sửa:** bọc try/catch, toast lỗi khi mở không được.
+
+### Bug #56 — Dialog cài đặt chồng 2 lớp
+- **Nguyên nhân:** chọn công cụ tìm kiếm xong gọi `showSettings()` lại trong khi dialog cài
+  đặt cũ vẫn mở.
+- **Cách sửa:** giữ tham chiếu `settingsDialog`, dismiss dialog cũ trước khi mở lại.
+
+### Bug #74 — Đổi theme/accent làm mất hết tab đang mở
+- **Nguyên nhân:** `recreate()` hủy mọi WebView trong `onDestroy` nhưng không có gì lưu URL
+  các tab.
+- **Cách sửa:** thêm `onSaveInstanceState` lưu `tab_urls` + `current_tab`; `onCreate` khôi
+  phục lại các tab từ đó.
+
+### Bug #78 — Quyền thừa
+- **Nguyên nhân:** khai báo `FOREGROUND_SERVICE` nhưng không có foreground service nào.
+- **Cách sửa:** bỏ quyền khỏi manifest.
+
+## Thay đổi giao diện v1.0.1
+- Trang chủ căn giữa dọc (flexbox), khoảng cách cân đối, nút truy cập nhanh gọn hơn,
+  quick link YouTube trỏ `m.youtube.com`.
+- Màu sắc nhất quán toàn app: toolbar + status bar cùng màu theo theme-color từng trang
+  (hoặc màu accent khi trang không có theme-color); icon status bar sáng/tối theo màu nền;
+  `colorPrimaryDark` đồng bộ `accent_blue` ở Dark/AMOLED; dropdown gợi ý theo theme.
+- Sửa mọi chỗ chữ bị cắt: hint ô tìm kiếm trang chủ (`box-sizing:border-box`, bỏ
+  `autofocus`), số tab, toast đếm quảng cáo ("trên trang này").
+- Icon tab chuyển đổi vẽ lại, phân biệt rõ với nút menu; contentDescription đúng từng nút.
+
+## Đã kiểm chứng là KHÔNG phải bug (giả thuyết đã loại)
+- `Vault` (KeyStore AES-256-GCM, IV ngẫu nhiên) và `Userscript.matches` đúng.
+- `QRCode.java` đã kiểm chứng 5/5 bằng OpenCV và ZXing ở v1.0.0.
+- `Util.isMediaUrl` chỉ khớp đuôi file nên URL `videoplayback` của YouTube không gây
+  dialog tải media — không liên quan bug #2.
+
+## Hạn chế còn lại
+- **Chưa test trên máy thật** — không có thiết bị/emulator. Build biên dịch sạch, ký hợp
+  lệ, badging/dex đúng; VXNQR cần cài lên máy và kiểm tra lại 2 màn hình đã báo bug.
+- OTA check trỏ tới repo `vxnqr/NovaBrowser` trên GitHub — repo chưa tồn tại/publish
+  release nên hiện tại sẽ báo "Không kiểm tra được cập nhật". Code OTA đã đầy đủ,
+  chỉ cần publish release với tag `vX.Y.Z`.
+
+---
+
+## v1.0.2 (2026-12-11) — Rà soát toàn bộ, sửa userscript + ẩn danh, trang chủ Google, giao diện Navy + Gold
+
+VXNQR báo vẫn còn nhiều bug (userscript, tab ẩn danh) và yêu cầu: trang chủ mặc định là Google,
+gỡ các web nhanh khác, làm lại giao diện đẹp và sang trọng. Đợt này rà soát lại toàn bộ code
+(MainActivity.java 2030 dòng, Userscript.java, IncognitoActivity.java và các file còn lại) và
+tìm thêm 33 bug (#79–#111), tiếp nối đánh số từ v1.0.1 (#78).
+
+### Bug đã sửa — Userscript (#79–#87)
+
+- **#79 — Userscript document-start chạy quá muộn.** Nguyên nhân: chạy trong
+  `onPageStarted`, lúc đó WebView có thể còn đang ở ngữ cảnh JS của trang cũ; script
+  "document-start" thực tế chạy sau khi trang mới đã bắt đầu tải. Sửa: chạy trong
+  `onPageCommitVisible` (API 23+, minSdk 24) với cờ `Tab.startScriptsDone` chống chạy
+  2 lần cho cùng một lần điều hướng; `onPageFinished` chỉ là fallback nếu
+  `onPageCommitVisible` chưa từng được gọi.
+- **#80 — Userscript chạy trong tab ẩn danh.** Nguyên nhân: `runScripts` không kiểm tra
+  chế độ ẩn danh. Sửa: bỏ qua toàn bộ script khi `isIncognito()` (kể cả document-start
+  lẫn document-end).
+- **#81 — Không có cách nào đưa file .user.js vào app.** Nguyên nhân: thư mục
+  `Userscripts` nằm trong `getExternalFilesDir` (`Android/data/...`), bị scoped storage
+  ẩn, người dùng không tìm thấy để copy file vào; app cũng không có chức năng nhập.
+  Sửa: thêm nút "Nhập userscript" dùng SAF `ACTION_OPEN_DOCUMENT` (`text/*` +
+  `application/javascript`), copy file vào thư mục Userscripts qua `ContentResolver`.
+- **#82 — Màn hình userscript chỉ liệt kê, không bật/tắt/xóa được.** Nguyên nhân:
+  `showUserscripts` chỉ hiển thị tên. Sửa: bấm vào script để bật/tắt (lưu trạng thái
+  theo tên file vào SharedPreferences `us_off_<tên file>`, mặc định bật), bấm giữ để
+  xóa (hộp thoại xác nhận), thêm nút "Nhập userscript".
+- **#83 — Không hỗ trợ `@exclude`.** Nguyên nhân: parser chỉ đọc `@match`/`@include`.
+  Sửa: `Userscript.java` đọc `@exclude`, `@exclude` thắng `@match` trong `matches()`.
+- **#84 — `Pattern.compile` chạy mỗi lần match.** Nguyên nhân: `matches()` biên dịch
+  regex lại cho mỗi script mỗi lần tải trang. Sửa: biên dịch một lần lúc `parse()`,
+  cache trong `Script.matchPatterns` / `excludePatterns`.
+- **#85 — Thứ tự chạy userscript ngẫu nhiên.** Nguyên nhân: `loadAll` dùng thứ tự
+  `listFiles()` (không đảm bảo). Sửa: sắp xếp theo tên file.
+- **#86 — Script thêm khi app đang chạy không được nạp.** Nguyên nhân: `loadScripts`
+  chỉ chạy một lần trong `onCreate`. Sửa: `onResume` so sánh `lastModified` của thư
+  mục, nạp lại khi thư mục thay đổi.
+- **#87 — Script chạy trên URL không phải web.** Nguyên nhân: `runScripts` không
+  kiểm tra scheme. Sửa: chỉ chạy trên `http(s)://`, bỏ qua `about:home`,
+  `view-source:`, `data:`.
+
+### Bug đã sửa — Tab ẩn danh (#88–#94)
+
+- **#88 — Ẩn danh dùng chung thư mục dữ liệu WebView với tab thường (rò rỉ dữ liệu).**
+  Nguyên nhân: process `:incognito` không gọi `WebView.setDataDirectorySuffix`, nên
+  cookie/cache/localStorage ẩn danh ghi xuống cùng thư mục `app_webview` và rò sang
+  tab thường. Sửa: `IncognitoActivity.attachBaseContext` gọi
+  `WebView.setDataDirectorySuffix("incognito")` (API 28+, trước khi WebView đầu tiên
+  được tạo trong process). Không đặt trong static block — static block cũng chạy ở
+  process chính khi class literal bị tham chiếu.
+- **#89 — URL ẩn danh bị lưu vào savedInstanceState.** Nguyên nhân:
+  `onSaveInstanceState` lưu URL của mọi tab. Sửa: bỏ qua tab ẩn danh (không lưu
+  `tab_urls` khi `isIncognito()`).
+- **#90 — Màn hình mật khẩu hiển thị trong ẩn danh.** Nguyên nhân: `showPasswords`
+  không kiểm tra chế độ ẩn danh. Sửa: hiện thông báo "Tab ẩn danh không xem mật khẩu
+  đã lưu" thay vì mở danh sách.
+- **#91 — `savePass` lưu sai host khi đổi tab nhanh.** Nguyên nhân: `NovaBridge.savePass`
+  không kiểm tra ẩn danh và dùng `cur()` (tab hiện tại) thay vì tab đã capture lúc
+  hiện hộp thoại. Sửa: kiểm tra ẩn danh, dùng `capTab` đã capture, lấy host từ
+  `capTab.url`.
+- **#92 — Thoát ẩn danh không xóa cookie/storage/cache.** Nguyên nhân: đóng activity
+  ẩn danh chỉ hủy WebView, dữ liệu còn lại trên đĩa. Sửa: `onDestroy` của activity
+  ẩn danh xóa toàn bộ cookie, WebStorage và cache của process.
+- **#93 — PiP không bật được trong ẩn danh.** Nguyên nhân: `IncognitoActivity` thiếu
+  `supportsPictureInPicture` trong manifest. Sửa: thêm
+  `android:supportsPictureInPicture="true"` cho activity này.
+- **#94 — Dấu trang lưu được từ tab ẩn danh.** Nguyên nhân: `toggleBookmark` không
+  kiểm tra ẩn danh. Sửa: chặn, hiện "Tab ẩn danh không thêm dấu trang".
+
+### Bug đã sửa — Khác (#95–#110)
+
+- **#95 — Không có cách nào thêm dấu trang.** Nguyên nhân: `toggleBookmark()` là
+  dead code (định nghĩa nhưng không gọi ở đâu). Sửa: thêm menu "Thêm dấu trang"
+  (`M_ADD_BOOKMARK = 31`), gọi `toggleBookmark()`.
+- **#96 — Crash "trying to use a recycled bitmap" khi đóng tab.** Nguyên nhân:
+  `onPageFinished` và `closeTab` gọi `thumb.recycle()` trong khi màn chuyển tab vẫn
+  đang vẽ bitmap đó. Sửa: chỉ gán `thumb = null`, không recycle (để GC thu hồi).
+- **#97 — Một URL media mở nhiều dialog chồng nhau.** Nguyên nhân: `onShowFileChooser`
+  / media dialog không có guard. Sửa: cờ `mediaDialogOpen`, chỉ mở 1 dialog tại một
+  thời điểm.
+- **#98 — Tìm trong trang không reset khi đổi từ khóa.** Nguyên nhân: `findAllAsync`
+  chỉ gọi khi bấm "Tìm", đổi chữ không tìm lại. Sửa: `TextWatcher` gọi lại tìm kiếm
+  khi query thay đổi (không reset vị trí về đầu một cách vô cớ như bug cũ).
+- **#99 — Cờ đã dịch không xóa khi rời trang đã dịch.** Nguyên nhân: `translatedFrom`
+  chỉ set khi dịch, không clear khi điều hướng. Sửa: clear trong `loadInTab`.
+- **#100 — Tải blob:/data: thất bại im lặng.** Nguyên nhân: `DownloadManager` không
+  xử lý được blob/data URL, người dùng không biết vì sao không tải. Sửa: báo rõ
+  "Không tải được link blob/data — thử lưu trang offline".
+- **#101 — Chế độ máy tính của tab mất khi xoay màn hình.** Nguyên nhân: restore chỉ
+  lưu URL, không lưu `tab.desktop`. Sửa: lưu/khôi phục mảng boolean `tab_desktop`
+  (kèm helper `toBoolArray`).
+- **#102 — Tab nền vẫn chạy JS, tab mới không resume.** Nguyên nhân: `switchTab`
+  không pause/resume WebView. Sửa: pause tab cũ (trừ khi bật phát nhạc nền),
+  resume tab mới.
+- **#103 — Spinner kéo-để-tải kẹt nếu `onPageFinished` không chạy.** Nguyên nhân:
+  spinner chỉ ẩn trong `onPageFinished`. Sửa: ẩn thêm khi `onProgressChanged` đạt
+  100%.
+- **#104 — PiP luôn ép tỉ lệ 16:9.** Nguyên nhân: `enterPip` dùng tỉ lệ cố định.
+  Sửa: tính từ kích thước WebView, clamp 0.42–2.39.
+- **#105 — Mật khẩu tự điền không được form React nhận.** Nguyên nhân: helper gán
+  `.value` trực tiếp, không dispatch sự kiện. Sửa: dispatch `input` event
+  (`bubbles: true`) sau khi gán.
+- **#106 — Thêm cookie trên URL không phải http(s) thất bại im lặng.** Nguyên nhân:
+  `showCookies` cho phép thêm cookie cả trên `about:home`. Sửa: chỉ cho phép trên
+  http(s), báo "Chỉ thêm được cookie trên trang web http(s)".
+- **#107 — Gõ tìm kiếm rỗng mở Google với query rỗng.** Nguyên nhân: `navigate("")`
+  không kiểm tra chuỗi rỗng. Sửa: chuỗi rỗng thì về trang chủ Google.
+- **#108 — Có thể NullPointerException từ `cur()` null trong callback WebView.**
+  Nguyên nhân: `onPageStarted`/`onPageFinished`/`onReceivedError`/`onProgressChanged`
+  dùng `view == cur().wv` khi `cur()` có thể null (đang đóng tab cuối). Sửa: guard
+  null ở đầu mỗi callback.
+- **#109 — Tab khôi phục có URL rỗng hiện trang trắng.** Nguyên nhân: restore lưu
+  URL rỗng thì `switchTab` không tải gì. Sửa: tab có URL rỗng thì tải Google.
+- **#110 — `askedMedia` không xóa khi bấm link trong trang.** Nguyên nhân: cờ chỉ
+  clear trong `loadInTab`/`goHome`. Sửa: clear trong `shouldOverrideUrlLoading` khi
+  điều hướng nội bộ (để media dialog hiện lại cho trang mới khi cần).
+
+### Trang chủ mặc định là Google (#111)
+
+- **#111 — Trang chủ cũ là trang `about:home` tự chế với các nút web nhanh YouTube,
+  Wikipedia, Cốc Cốc.** Theo yêu cầu VXNQR: trang chủ mặc định và công cụ tìm kiếm
+  mặc định đều là Google; gỡ hết các nút web nhanh khác. Sửa: `goHome()` tải
+  `https://www.google.com` (hoặc trang chủ người dùng đã đặt riêng trong Cài đặt),
+  xóa hoàn toàn `homeHtml()` và các chuỗi/link liên quan; `prefHome()` mặc định
+  `https://www.google.com`; công cụ tìm kiếm mặc định đã là Google (`prefEngine`
+  mặc định 0). **Không xóa** lựa chọn công cụ tìm kiếm khác trong Cài đặt — người
+  dùng vẫn đổi được (Google, Bing, DuckDuckGo, Cốc Cốc) nếu muốn; chỉ đổi mặc định
+  và trang chủ.
+
+### Thiết kế mới — Navy + Gold (sang trọng)
+
+- **Bảng màu:** xanh navy sâu làm chủ đạo (`#0B1220` nền tối / `#0F1B2D` thanh công cụ /
+  `#1B2A45` ô địa chỉ), accent vàng gold `#C6A15B` (mặc định). Nền sáng đổi từ trắng
+  sang ngà `#FAF7F0`, chữ đậm navy `#14213D`, chữ trên nền tối là trắng kem `#F2EDE3`.
+- **Thanh công cụ:** dùng màu navy (không dùng màu accent — toolbar vàng gold + icon
+  trắng sẽ tương phản kém); `barColor()` mới trả về navy theo theme, `applyBarColors`
+  đồng bộ cả status bar. 6 màu nhấn sang trọng trong Cài đặt: Vàng Gold, Xanh
+  Sapphire, Ngọc Lục Bảo, Đỏ Rượu Vang, Tím Hoàng Gia, Bạc Bạch Kim.
+- **Ô địa chỉ:** nền navy `#1B2A45`, bo tròn 20dp, viền đổi màu theo focus (vàng gold
+  khi focus, xanh navy nhạt khi thường) — vẽ bằng `GradientDrawable` trong code theo
+  màu nhấn người dùng chọn; chữ trắng, hint xám xanh `#9AA7BD`.
+- **Thanh tiến trình:** màu vàng gold. Đường viền vàng gold 1dp ngăn cách nội dung và
+  thanh công cụ dưới (cao 56dp thay cho 52dp).
+- **Màn chuyển tab:** thẻ tab dạng card — nền navy `#131E33`, viền vàng mờ, bo góc
+  12dp, tiêu đề trắng kem, URL xám xanh, ảnh thu nhỏ nền navy.
+- **Trang chủ:** chính là Google — không còn trang tự chế với khoảng trống thừa.
+- Chỉ dùng màu, vector drawable và layout có sẵn trong `res` (không thêm thư viện,
+  không thêm ảnh nặng) nên APK vẫn dưới 1 MB.
+
+### Build 1.0.2
+
+- APK `NovaBrowser-v1.0.2.apk`: **83.333 byte** (versionCode 3, versionName 1.0.2).
+  aapt2 badging: `vn.vxnqr.nova`, sdk 24, target 34. apksigner v2/v3 true, 1 signer,
+  testzip OK, 20 entries, single dex.
+- **Chưa test trên máy thật** (không có thiết bị/emulator). Build biên dịch sạch,
+  ký hợp lệ, badging/dex đúng; dex chứa `onPageCommitVisible` và
+  `setDataDirectorySuffix`; không còn `homeHtml`/quick link cũ trong code.
+- OTA check vẫn trỏ tới repo `vxnqr/NovaBrowser` trên GitHub — repo chưa tồn tại/
+  publish release nên hiện tại sẽ báo "Không kiểm tra được cập nhật". Code OTA đã
+  đầy đủ, chỉ cần publish release với tag `vX.Y.Z`.
+
+---
+
+# Nova Browser 1.0.3 (2026-12-11, ~02:40 +07)
+
+- APK: `NovaBrowser-v1.0.3.apk`, **87.497 byte**, versionCode 4, versionName 1.0.3,
+  package `vn.vxnqr.nova`, SHA-256 `7af18b498e09f8a47aca4ff3a30d5c788ae3a9a5ea2b5a7f90a7b83cf5646919`
+- apksigner v2/v3 true, testzip OK, aapt2 badging đúng. **Chưa test trên máy thật.**
+- Nguồn sửa theo 3 báo cáo của VXNQR sau khi test 1.0.2 trên máy thật, cộng
+  follow-up xác nhận triệu chứng chính: **dữ liệu ẩn danh rò sang tab thường**.
+  Ưu tiên cao nhất của bản này là chặn mọi đường rò rỉ đó.
+
+## A. Tab ẩn danh — chặn rò rỉ dữ liệu sang tab thường (ưu tiên cao nhất)
+
+Kiểm chứng lại cơ chế cách ly chính: `WebView.setDataDirectorySuffix("incognito")`
+được gọi trong `IncognitoActivity.attachBaseContext()` — tức là TRƯỚC `onCreate()`
+và trước khi WebView đầu tiên của process `:incognito` được tạo — đúng thứ tự
+Android yêu cầu. Không có Application class hay ContentProvider nào tạo WebView
+trước đó. Tuy nhiên chỉ dựa vào 1 cơ chế là không đủ (trên API 24–27 không có
+API này; nếu WebView của máy không tôn trọng suffix thì vẫn rò), nên bản này
+chặn từng đường rò rỉ có thể tìm được bằng đọc code, theo hướng "phòng thủ
+nhiều lớp": suffix + không ghi + không đọc + xóa sạch khi thoát + tự kiểm tra.
+
+### Các đường rò rỉ đã chặn (mỗi bug có nguyên nhân + cách sửa)
+
+- **Bug #112 — Db lịch sử/dấu trang mở từ process ẩn danh.** `MainActivity.onCreate()`
+  gọi `new Db(this)` vô điều kiện, nên `IncognitoActivity` cũng mở cùng file
+  `nova.db` từ process `:incognito` — 2 process cùng mở 1 file SQLite dễ gây
+  `database is locked` / hỏng DB, và mở đường đọc dữ liệu thường từ phiên ẩn
+  danh. **Sửa:** chỉ mở Db khi `!isIncognito()` (`db = null` trong ẩn danh);
+  mọi chỗ dùng `db` đã có guard ẩn danh (`onPageFinished`, `toggleBookmark`,
+  `showBookmarks`, `showHistory`).
+- **Bug #113 — Dữ liệu form bị lưu trong ẩn danh.** `WebSettings` mặc định
+  `setSaveFormData(true)` — WebView lưu tên đăng nhập/chữ đã gõ xuống thư mục
+  dữ liệu WebView. **Sửa:** trong `createWebView`, nếu ẩn danh thì
+  `s.setSaveFormData(false)`.
+- **Bug #114 — Mở thêm cửa sổ ẩn danh từ trong ẩn danh.** Menu "Tab ẩn danh"
+  trong `IncognitoActivity` lại `startActivity(IncognitoActivity)` — tạo thêm
+  1 activity ẩn danh với danh sách tab riêng, stack Back rối, người dùng tưởng
+  tab đã đóng nhưng còn. **Sửa:** đang ở ẩn danh thì chỉ `newTab(null, true)` +
+  `goHome()` trong cửa sổ hiện tại.
+- **Bug #115 — Menu "Tải xuống" mở danh sách tải hệ thống từ ẩn danh.** Lộ toàn
+  bộ file đã tải ở tab thường. **Sửa:** chặn trong `onMenuAction` (toast).
+- **Bug #116 — Dịch trang trong ẩn danh.** `M_TRANSLATE` gửi URL ẩn danh sang
+  Google Translate proxy (bên thứ ba). **Sửa:** chặn trong `onMenuAction`.
+- **Bug #117 — Xem dấu trang/lịch sử từ ẩn danh.** `showBookmarks()` /
+  `showHistory()` không có guard — từ ẩn danh thấy toàn bộ dấu trang/lịch sử
+  tab thường; nút "Xóa hết" trong lịch sử còn xóa sạch lịch sử thường. Đây là
+  đường rò rỉ NGƯỢC (thường → ẩn danh) nhưng cùng 1 lỗi gốc: phiên ẩn danh
+  đọc được dữ liệu thường. **Sửa:** guard đầu 2 hàm (toast + return).
+- **Bug #118 — Gợi ý tìm kiếm gửi từng phím gõ sang Google trong ẩn danh.**
+  `fetchSuggest()` gọi Google Suggest với từng ký tự người dùng gõ — rò rỉ nội
+  dung gõ sang bên thứ ba. **Sửa:** ẩn danh thì ẩn dropdown và return ngay.
+- **Bug #119 — Tải file trong ẩn danh.** `downloadFile()` lưu xuống thư mục
+  Downloads công khai + hiện trong giao diện tải hệ thống — file ẩn danh tồn
+  tại vĩnh viễn sau khi thoát ẩn danh. **Sửa:** chặn trong `downloadFile()`
+  (toast "Tab ẩn danh không tải file xuống").
+- **Bug #120 — Lưu trang offline .mht trong ẩn danh.** Ghi nội dung trang ẩn
+  danh ra bộ nhớ ngoài. **Sửa:** chặn đầu `saveOffline()`.
+- **Bug #121 — Chụp màn hình trong ẩn danh.** `takeScreenshot()` dùng
+  `wv.draw()` — VÒNG QUA `FLAG_SECURE` (chỉ chặn chụp màn hình hệ thống) và
+  lưu ảnh trang ẩn danh vào `Pictures/Nova` vĩnh viễn. **Sửa:** chặn đầu
+  `takeScreenshot()`.
+- **Bug #122 — Quản lý userscript từ ẩn danh.** `showUserscripts()` cho nhập/xóa
+  file script trong thư mục DÙNG CHUNG với tab thường — script nhập từ ẩn danh
+  sẽ chạy ở tab thường. **Sửa:** chặn đầu `showUserscripts()`.
+- **Bug #123 — Dọn dẹp khi thoát ẩn danh chưa đủ.** `onDestroy()` chỉ xóa
+  cookie + WebStorage. Cache trên đĩa (ảnh/CSS/JS của trang ẩn danh) và dữ
+  liệu form còn sót. **Sửa:** trước khi `destroy()` từng WebView trong phiên
+  ẩn danh, gọi `clearCache(true)` + `clearFormData()`; thêm
+  `removeSessionCookies(null)` (cookie phiên không bị `removeAllCookies` xóa
+  đồng bộ ngay).
+- **Bug #124 — Không có cách nào biết suffix có hoạt động trên máy thật không.**
+  Nếu WebView của máy không tôn trọng `setDataDirectorySuffix` thì mọi cách ly
+  cookie/cache/localStorage đều vô hiệu mà app không báo gì. **Sửa:** tự kiểm
+  tra trong `onPageFinished` của phiên ẩn danh — sau lần tải trang thứ 2 (để
+  tránh báo nhầm khi thư mục chưa kịp tạo ở lần đầu), kiểm tra thư mục
+  `app_webview_incognito` có tồn tại không (API 28+); nếu không thì toast cảnh
+  báo 1 lần "Cảnh báo: cách ly ẩn danh không hoạt động trên máy này". Chỉ cảnh
+  báo, không crash.
+- **Bug #125 — Đổi theme/accent trong ẩn danh làm mất hết tab.** `recreate()`
+  hủy activity; `onSaveInstanceState` cố tình không lưu URL ẩn danh (bug #89)
+  nên tab không khôi phục được. **Sửa:** thêm `applyThemeChange()` — trong ẩn
+  danh chỉ áp trực tiếp những gì áp được (màu thanh công cụ, status bar, ô địa
+  chỉ, thanh tiến trình) mà không `recreate()`; theme đầy đủ áp khi mở phiên
+  ẩn danh mới. Tab thường vẫn `recreate()` bình thường.
+- **Bug #126 — Auto Backup đám mây sao lưu cả thư mục WebView.** `allowBackup`
+  mặc định bao gồm `app_webview` và `app_webview_incognito` — dữ liệu ẩn danh
+  còn sót có thể bị sao lưu lên tài khoản Google. **Sửa:** thêm
+  `res/xml/backup_rules.xml` loại 2 thư mục này khỏi backup
+  (`android:fullBackupContent="@xml/backup_rules"`); dấu trang/lịch sử
+  (`nova.db`) vẫn được sao lưu bình thường.
+- **API 24–27 (không có `setDataDirectorySuffix`):** trên các máy này ẩn danh
+  dùng chung thư mục dữ liệu WebView với tab thường — chỉ còn lớp dọn dẹp khi
+  thoát (bug #92 + #123) bảo vệ. Đã ghi rõ giới hạn này; không có cách tách
+  thư mục nào khác trên API < 28 mà không dùng thư viện ngoài.
+
+### Những chỗ đã kiểm tra và KHÔNG rò rỉ (đã đúng từ 1.0.2)
+
+- `onPageFinished` không ghi lịch sử trong ẩn danh (`!isIncognito()` guard);
+  `toggleBookmark` không lưu dấu trang trong ẩn danh; `savePass` /
+  `injectPasswordHelper` / `runScripts` bỏ qua ẩn danh; `onSaveInstanceState`
+  không lưu URL ẩn danh; `onDestroy` xóa cookie/WebStorage; `FLAG_SECURE` bật
+  trong `onCreate`; `WebView.setDataDirectorySuffix` gọi đúng lúc trong
+  `attachBaseContext` (API 28+).
+
+## B. Userscript chạy ngay trong trang sau khi nhập
+
+- **Trước đây:** nhập file `.user.js` bằng SAF chỉ lưu vào thư mục Userscripts,
+  script chỉ chạy ở lần tải trang sau. VXNQR báo muốn chạy luôn.
+- **Sửa:** thêm `runScriptNow(script, fromImport)` — inject bằng
+  `evaluateJavascript` với đúng nội dung script vào tab hiện tại, tôn trọng
+  `@match`/`@exclude` với URL hiện tại (dùng `Userscript.matches()` đã có),
+  chỉ chạy trên http(s), không chạy trong ẩn danh (giữ quy tắc đã có).
+  - Sau khi nhập xong (`importScriptFromUri`): tìm script vừa nhập và gọi
+    `runScriptNow(..., true)`; nếu URL hiện tại không khớp `@match` thì toast
+    rõ "Đã nhập <tên file> — không khớp trang này, sẽ chạy khi mở trang khớp"
+    thay vì im lặng; vẫn lưu script để chạy ở các lần tải trang sau.
+  - Màn quản lý userscript: chạm vào 1 script mở bảng chọn 3 mục — **"Chạy
+    ngay"** (mới), "Bật script"/"Tắt script", "Xóa". Trước đây chạm là bật/tắt
+    ngay, không có cách nào chạy script đã lưu trong trang đang mở.
+  - Nếu script đang tắt thì toast "Script đang tắt, bật lên rồi chạy"; nếu chưa
+    mở trang web thì toast "Mở một trang web rồi chạy script".
+  - Xóa script tách thành helper `deleteScript()` dùng chung cho bấm giữ và
+    bảng chọn (trước đây code xóa lặp 2 nơi).
+- Chuỗi mới trong `strings.xml`: `userscript_run_now`, `userscript_ran`,
+  `userscript_no_match`, `userscript_no_page`, `userscript_disabled`,
+  `userscript_imported_run`, `userscript_imported_nomatch`.
+
+## C. Bộ đếm chặn quảng cáo chỉ hiện số quảng cáo đã chặn
+
+- **Trước đây:** toast khiên và màn thông tin trang hiện dạng
+  "Đã chặn N quảng cáo • M luật" / "M luật chăn quảng cáo" (2 chỗ trong
+  `MainActivity.java`).
+- **Sửa:** bỏ hoàn toàn phần số luật khỏi mọi chỗ hiển thị — toast chỉ còn
+  "Đã chặn N quảng cáo" (dùng đúng `R.string.blocked_count` đã có), màn thông
+  tin trang chỉ còn dòng "Đã chặn N quảng cáo". Hàm `AdBlock.ruleCount()` vẫn
+  giữ trong code nội bộ (không hiện ra giao diện ở đâu nữa).
+- **Kiểm chứng:** grep toàn bộ `src/` + `res/` không còn chuỗi "luật"/"luat
+  chan"; `resources.arsc` trong APK không chứa "luat"; `classes.dex` không
+  chứa "luat chan" (chuỗi "luat" còn sót trong dex chỉ là phần của từ
+  "evaluateJavascript").
+
+## D. Viết lại OTA: kiểm tra → tải APK → mở trình cài đặt
+
+- **Trước đây:** `checkUpdate()` chỉ kiểm tra rồi báo "Có bản mới: X" (không
+  tải, không cài), so sánh bằng `equals` chuỗi tag nên "1.0.10" < "1.0.3" theo
+  thứ tự chuỗi; URL trỏ repo `vxnqr/NovaBrowser` — SAI owner (tài khoản GitHub
+  đã xác thực là **LongBuSa**, kiểm chứng bằng `get_me`, login `LongBuSa`).
+- **Sửa:**
+  - `UPDATE_URL` đổi thành
+    `https://api.github.com/repos/LongBuSa/NovaBrowser/releases/latest`.
+  - So sánh version theo từng số: `isNewerVersion()` (tách "." rồi so từng
+    phần số, "1.0.10" > "1.0.3").
+  - Tìm file APK asset trong release: `findApkAsset()` quét mảng `assets`,
+    lấy asset `.apk` đầu tiên kèm `browser_download_url` (parser JSON tay,
+    không thư viện).
+  - Có bản mới → dialog "Tải và cài đặt" → `startOtaDownload()` tải bằng
+    `DownloadManager` xuống thư mục Downloads công khai, đăng ký
+    `BroadcastReceiver` chờ `ACTION_DOWNLOAD_COMPLETE`, rồi dùng
+    `getUriForDownloadedFile()` (content URI, không cần FileProvider) +
+    `Intent.ACTION_INSTALL_PACKAGE` mở trình cài đặt Android.
+  - Thêm quyền `REQUEST_INSTALL_PACKAGES` vào manifest (Android 26+ cần để
+    cài APK; hệ thống tự hỏi người dùng bật "cài app không rõ nguồn").
+  - Nếu release mới không kèm file APK thì chỉ báo như cũ.
+  - Ẩn danh không kiểm tra cập nhật (tải APK về máy là lưu file vĩnh viễn).
+
+## Công khai source lên GitHub
+
+- **Repo công khai:** https://github.com/LongBuSa/NovaBrowser
+  (owner `LongBuSa`, login xác thực bằng `get_me`, id 367528796).
+- **Trạng thái push (2026-12-11 ~02:50 +07): CHƯA ĐẨY ĐƯỢC.** Tạo repo bằng
+  connector GitHub thất bại 2 lần với lỗi `403 Resource not accessible by
+  integration` ở `POST /user/repos` — token của GitHub App (integration)
+  không có quyền tạo repo dưới tài khoản cá nhân (chỉ OAuth token của người
+  dùng mới tạo được). VXNQR cần tự tạo repo rồi cấp quyền cho app, xem các
+  bước ở cuối mục này; snapshot đã chuẩn bị sẵn, tạo repo xong là đẩy ngay.
+- **Nội dung CHUẨN BỊ đẩy (snapshot 1.0.3, 32 file):** toàn bộ source —
+  `src/`, `res/` (kể cả `res/xml/backup_rules.xml` mới),
+  `AndroidManifest.xml`, `build.sh`, `strip_mp.py`, `README.md`,
+  `NOVA_NOTES.md`, `.gitignore`, `ic_launcher.png.b64` (xem dưới).
+  Manifest (NUL-delimited) đã viết sẵn tại
+  `~/workspace/builds/nova_snapshot_paths`, sẵn sàng cho lệnh
+  `github push-files --owner LongBuSa --repo NovaBrowser --branch main
+  --message "Nova Browser 1.0.3" --source-dir ~/workspace/builds/NovaBrowser
+  --paths-file ~/workspace/builds/nova_snapshot_paths`.
+  Icon launcher PNG là file nhị phân nên không đẩy trực tiếp được qua
+  snapshot: đẩy kèm `ic_launcher.png.b64` ở gốc repo (base64 text);
+  `build.sh` tự giải mã lại thành `res/mipmap-xxxhdpi/ic_launcher.png` nếu
+  file PNG chưa có.
+- **KHÔNG có trong repo (đã kiểm tra trước khi push):** keystore ký release
+  `nova-release.keystore` (và mật khẩu của nó — `build.sh` đọc từ biến môi
+  trường `NOVA_KEYSTORE_PASS` hoặc file local `keystore.pass`, không viết
+  cứng trong source), thư mục `tools/` (JDK 21 + android.jar), thư mục
+  `build/` (file sinh ra), mọi file `*.apk`/`*.idsig`, file
+  `res/mipmap-xxxhdpi/ic_launcher.png` (nhị phân, dùng bản `.b64` thay thế).
+  `.gitignore` trong repo chặn các file này cho lần sau.
+- **VXNQR cần làm để hoàn tất (2 bước, ~1 phút):**
+  1. Tạo repo trống: mở https://github.com/new → Repository name
+     `NovaBrowser` → chọn **Public** → KHÔNG tick "Add a README file" (để
+     repo trống) → Create repository.
+  2. Cấp quyền cho app Muse: mở
+     https://github.com/apps/meta-muse-ai/installations/new → chọn repo
+     `NovaBrowser` (hoặc "All repositories") → Save. Sau đó báo lại để đẩy
+     snapshot 1.0.3 lên nhánh `main`.
+- **Cách VXNQR publish bản mới sau này:**
+  1. Sửa `VERSION` trong `MainActivity.java` và `--version-code` /
+     `--version-name` trong `build.sh`, build APK mới bằng `./build.sh`.
+  2. Đẩy source mới lên repo (commit lên nhánh `main`).
+  3. Tạo Release trên GitHub với tag `vX.Y.Z` (ví dụ `v1.0.3`) và đính kèm
+     file APK `NovaBrowser-vX.Y.Z.apk` — app sẽ tự phát hiện (so sánh version
+     theo từng số) và tải về khi người dùng bấm "Kiểm tra cập nhật" trong menu.

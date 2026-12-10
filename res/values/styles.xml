@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 1.0.2: Navy + Gold. Sang = nen nga voi, Toi = navy sau, Amoled = den tuyen.
+         colorPrimary la mau navy (thanh cong cu), colorAccent la vang gold. -->
+    <style name="NovaTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ivory</item>
+        <item name="android:colorAccent">@color/gold</item>
+        <item name="android:colorPrimary">@color/navy_800</item>
+        <item name="android:colorPrimaryDark">@color/navy_800</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+    </style>
+    <style name="NovaTheme.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/navy_900</item>
+        <item name="android:colorAccent">@color/gold</item>
+        <item name="android:colorPrimary">@color/navy_800</item>
+        <item name="android:colorPrimaryDark">@color/navy_900</item>
+        <item name="android:textColorPrimary">@color/text_on_navy</item>
+    </style>
+    <style name="NovaTheme.Amoled" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_amoled</item>
+        <item name="android:colorAccent">@color/gold</item>
+        <item name="android:colorPrimary">@color/navy_900</item>
+        <item name="android:colorPrimaryDark">#000000</item>
+        <item name="android:textColorPrimary">@color/text_on_navy</item>
+    </style>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.2: o dia chi — nen navy sau, vien vang gold khi focus (Navy + Gold).
+     Code applyAddressBarBg() se thay the drawable nay bang ban theo mau nhan
+     nguoi dung chon; day la mau mac dinh luc khoi dong. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="20dp" />
+            <solid android:color="#1B2A45" />
+            <stroke android:width="2dp" android:color="#C6A15B" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="20dp" />
+            <solid android:color="#1B2A45" />
+            <stroke android:width="1dp" android:color="#2E425F" />
+        </shape>
+    </item>
+</selector>
