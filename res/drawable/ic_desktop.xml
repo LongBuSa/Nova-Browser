@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.4: icon che do may tinh (man hinh). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeWidth="2" android:strokeColor="#F2EDE3"
+        android:pathData="M3,4 H21 V16 H3 Z M9,20 H15 M12,16 V20" />
+</vector>

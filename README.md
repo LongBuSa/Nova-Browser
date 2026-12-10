@@ -1,12 +1,11 @@
-# Nova Browser 1.0.3
+# Nova Browser 1.0.4
 
-Trình duyệt Android siêu nhẹ — **APK chỉ 87.497 byte**, pure Java, **không thư viện ngoài**,
+Trình duyệt Android siêu nhẹ — **APK chỉ 121.661 byte**, pure Java, **không thư viện ngoài**,
 chạy bằng WebView hệ thống.
 
 **Nhà phát triển: LongBuSa — Telegram: @longbusa (https://t.me/longbusa)**
 Package: `vn.vxnqr.nova` • minSdk 24 • targetSdk 34
-Repo GitHub công khai: **https://github.com/LongBuSa/NovaBrowser**
-(repo đang chờ tạo — xem `NOVA_NOTES.md` mục "Công khai source lên GitHub")
+Repo GitHub công khai: **https://github.com/LongBuSa/Nova-Browser**
 
 ## Tính năng
 
@@ -60,8 +59,8 @@ bằng keystore mới `nova-release.keystore` (alias `nova`, tự tạo nếu ch
 
 ## Cập nhật OTA trong app
 
-App tự kiểm tra release mới nhất của repo `LongBuSa/NovaBrowser` qua GitHub
-Releases API, so sánh version theo từng số (1.0.10 > 1.0.3), nếu có bản mới thì
+App tự kiểm tra release mới nhất của repo `LongBuSa/Nova-Browser` qua GitHub
+Releases API, so sánh version theo từng số (1.0.10 > 1.0.4), nếu có bản mới thì
 tải file APK asset bằng DownloadManager rồi mở trình cài đặt Android.
 
 ## Publish bản mới (cho nhà phát triển)
@@ -69,7 +68,7 @@ tải file APK asset bằng DownloadManager rồi mở trình cài đặt Androi
 1. Sửa `VERSION` trong `MainActivity.java` và `--version-code`/`--version-name`
    trong `build.sh`, build ra APK mới bằng `./build.sh`.
 2. Đẩy source lên repo (xem `NOVA_NOTES.md` mục "Công khai source lên GitHub").
-3. Tạo Release trên GitHub với tag `vX.Y.Z` (ví dụ `v1.0.3`) và đính kèm file APK
+3. Tạo Release trên GitHub với tag `vX.Y.Z` (ví dụ `v1.0.4`) và đính kèm file APK
    `NovaBrowser-vX.Y.Z.apk` — app sẽ tự phát hiện và tải về khi người dùng bấm
    "Kiểm tra cập nhật".
 

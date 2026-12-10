@@ -724,7 +724,9 @@ nhiều lớp": suffix + không ghi + không đọc + xóa sạch khi thoát + t
   đã xác thực là **LongBuSa**, kiểm chứng bằng `get_me`, login `LongBuSa`).
 - **Sửa:**
   - `UPDATE_URL` đổi thành
-    `https://api.github.com/repos/LongBuSa/NovaBrowser/releases/latest`.
+    `https://api.github.com/repos/LongBuSa/Nova-Browser/releases/latest`
+    (1.0.4: sửa tên repo — bản 1.0.3 ghi `LongBuSa/NovaBrowser` thiếu dấu
+    gạch ngang nên OTA gọi API sẽ 404; repo thật là `LongBuSa/Nova-Browser`).
   - So sánh version theo từng số: `isNewerVersion()` (tách "." rồi so từng
     phần số, "1.0.10" > "1.0.3").
   - Tìm file APK asset trong release: `findApkAsset()` quét mảng `assets`,
@@ -742,8 +744,11 @@ nhiều lớp": suffix + không ghi + không đọc + xóa sạch khi thoát + t
 
 ## Công khai source lên GitHub
 
-- **Repo công khai:** https://github.com/LongBuSa/NovaBrowser
+- **Repo công khai:** https://github.com/LongBuSa/Nova-Browser
   (owner `LongBuSa`, login xác thực bằng `get_me`, id 367528796).
+  **SỬA TÊN (1.0.4):** bản ghi 1.0.3 viết nhầm `LongBuSa/NovaBrowser`
+  (không gạch ngang) — repo thật VXNQR đã tạo là `Nova-Browser` (có gạch
+  ngang), source 1.0.3 đã đẩy lên đó xong (commit `ad7a85b3`).
 - **Trạng thái push (2026-12-11 ~02:50 +07): CHƯA ĐẨY ĐƯỢC.** Tạo repo bằng
   connector GitHub thất bại 2 lần với lỗi `403 Resource not accessible by
   integration` ở `POST /user/repos` — token của GitHub App (integration)
@@ -756,7 +761,7 @@ nhiều lớp": suffix + không ghi + không đọc + xóa sạch khi thoát + t
   `NOVA_NOTES.md`, `.gitignore`, `ic_launcher.png.b64` (xem dưới).
   Manifest (NUL-delimited) đã viết sẵn tại
   `~/workspace/builds/nova_snapshot_paths`, sẵn sàng cho lệnh
-  `github push-files --owner LongBuSa --repo NovaBrowser --branch main
+  `github push-files --owner LongBuSa --repo Nova-Browser --branch main
   --message "Nova Browser 1.0.3" --source-dir ~/workspace/builds/NovaBrowser
   --paths-file ~/workspace/builds/nova_snapshot_paths`.
   Icon launcher PNG là file nhị phân nên không đẩy trực tiếp được qua
@@ -772,16 +777,154 @@ nhiều lớp": suffix + không ghi + không đọc + xóa sạch khi thoát + t
   `.gitignore` trong repo chặn các file này cho lần sau.
 - **VXNQR cần làm để hoàn tất (2 bước, ~1 phút):**
   1. Tạo repo trống: mở https://github.com/new → Repository name
-     `NovaBrowser` → chọn **Public** → KHÔNG tick "Add a README file" (để
+     `Nova-Browser` → chọn **Public** → KHÔNG tick "Add a README file" (để
      repo trống) → Create repository.
   2. Cấp quyền cho app Muse: mở
      https://github.com/apps/meta-muse-ai/installations/new → chọn repo
-     `NovaBrowser` (hoặc "All repositories") → Save. Sau đó báo lại để đẩy
+     `Nova-Browser` (hoặc "All repositories") → Save. Sau đó báo lại để đẩy
      snapshot 1.0.3 lên nhánh `main`.
 - **Cách VXNQR publish bản mới sau này:**
   1. Sửa `VERSION` trong `MainActivity.java` và `--version-code` /
      `--version-name` trong `build.sh`, build APK mới bằng `./build.sh`.
   2. Đẩy source mới lên repo (commit lên nhánh `main`).
-  3. Tạo Release trên GitHub với tag `vX.Y.Z` (ví dụ `v1.0.3`) và đính kèm
+  3. Tạo Release trên GitHub với tag `vX.Y.Z` (ví dụ `v1.0.4`) và đính kèm
      file APK `NovaBrowser-vX.Y.Z.apk` — app sẽ tự phát hiện (so sánh version
      theo từng số) và tải về khi người dùng bấm "Kiểm tra cập nhật" trong menu.
+
+## 1.0.4 — Arc Dock × Navy–Gold Luxe (2026-12-11)
+
+Phong cách mới theo đặc tả `UI_DESIGN_v104.md` (đã được VXNQR duyệt "ok"):
+dock pill nổi đáy + Navy + Gold. **Chỉ đổi giao diện** — không đổi tính
+năng, không thêm thư viện, không thêm ảnh nặng. Giao diện tiếng Việt chuẩn,
+branding LongBuSa / Telegram @longbusa giữ nguyên.
+
+### Sửa gấp trước khi build: tên repo OTA
+
+- Repo thật VXNQR đã tạo là **`LongBuSa/Nova-Browser`** (CÓ gạch ngang),
+  source 1.0.3 đã đẩy lên đó xong (commit `ad7a85b3`).
+- Code OTA 1.0.3 trỏ `LongBuSa/NovaBrowser` (KHÔNG gạch ngang) nên kiểm tra
+  cập nhật sẽ 404. **Đã sửa** `UPDATE_URL` trong `MainActivity.java` thành
+  `https://api.github.com/repos/LongBuSa/Nova-Browser/releases/latest`.
+- Đã sửa đúng tên repo trong `README.md` và mục "Công khai source lên
+  GitHub" ở trên (URL repo, lệnh `push-files --repo Nova-Browser`, các bước
+  tạo repo / cấp quyền).
+
+### Kết quả
+
+| Hạng mục | Giá trị |
+|---|---|
+| APK release | **121.661 byte** (~119 KB) |
+| SHA-256 | `b787b3b645862458773211a7d9779ef1fd5d47ad76fcbfb3b5c5dbc50728b6e3` |
+| Version | 1.0.4 (versionCode 5) |
+| Mục tiêu ≤ 1 MB (1.048.576 byte) | **ĐẠT — chỉ bằng 11,6% ngân sách** |
+| classes.dex | 146.908 byte |
+| `MainActivity.java` | 3.285 dòng (1.0.3: 2.360) |
+| Kiểm chứng | aapt2 badging `vn.vxnqr.nova` v5/1.0.4, apksigner v2/v3 true, testzip OK |
+| Test trên máy thật | **CHƯA TEST TRÊN MÁY THẬT** (không có thiết bị/emulator) |
+
+### Đã áp dụng từ đặc tả
+
+- **Arc Dock (mặc định):** `activity_main.xml` viết lại — WebView toàn màn
+  hình, dock pill nổi 64dp cách đáy/bên 16dp, bo tròn 32dp, viền vàng gold
+  mờ, 3 vùng Tab · Tìm kiếm · Menu. Nút Tab có badge số tab (vòng tròn
+  accent, 11sp bold). Thanh tiến trình vàng 3dp đặt ngay trên dock.
+  Cuộn xuống ẩn dock, cuộn lên hiện lại (200ms, ngưỡng 8px); ẩn dock khi
+  bàn phím mở. Status bar trong suốt, WebView chạy tràn lên trên.
+- **Màn tìm kiếm toàn màn hình:** mở khi bấm ô tìm kiếm trong dock hoặc ô
+  tìm kiếm trên trang chủ; input 52dp + nút Hủy + khiên (bấm hiện số quảng
+  cáo đã chặn), Truy cập nhanh (Google + tối đa 4 bookmark đầu), Gợi ý
+  (tối đa 8, chỉ khi đang gõ trong màn này), Lịch sử gần đây (5 mục).
+  Gợi ý không bao giờ đè lên WebView (quy tắc 1.0.1). Ẩn danh: không gợi ý
+  mạng, không lịch sử, không bookmark nhanh (bug #117/118).
+- **Menu sheet:** trượt lên từ đáy, góc trên 24dp, scrim sau lưng, bấm scrim
+  hoặc Back để đóng. Hàng URL pill (bấm sao chép link sạch), 4 ô lớn
+  Trang chủ · Tìm trong trang · Chia sẻ · Dịch trang, 11 hàng menu
+  (Lịch sử, Dấu trang, Tải xuống, Tab ẩn danh mới, Chế độ máy tính, Chế
+  độ đọc, Userscript, Mật khẩu, Cài đặt, Giới thiệu, Xóa dữ liệu — hàng
+  Xóa dữ liệu màu đỏ), chân trang "Nova Browser — LongBuSa · Telegram
+  @longbusa" (bấm mở Telegram). Các hàng dùng lại `onMenuAction` nên giữ
+  nguyên mọi guard 1.0.3 (ẩn danh chặn tải xuống/dịch/bookmark/lịch sử).
+  Xóa dữ liệu: hộp xác nhận rồi xóa lịch sử + cookie + cache + WebStorage
+  (dùng API sẵn có).
+- **Màn chuyển tab xếp bài:** Dialog toàn màn hình, tiêu đề "Tab đang mở
+  (N)", nút "Đóng tất cả", nút đổi kiểu xem, nút "+ Tab mới" (vàng gradient).
+  Deck mặc định: thẻ xếp chồng (lề âm 140dp), thẻ sau nhỏ hơn 8% + mờ hơn
+  15% (phối cảnh giả, không 3D thật), bấm mở tab, X đóng tab, vuốt lên đóng
+  tab, vuốt ngang đưa thẻ xuống cuối deck. Thẻ ẩn danh có nhãn "Ẩn danh".
+  Lưới 2 cột dùng lại adapter cũ với `item_tab.xml`.
+- **Trang chủ `about:home` (mới):** logo "Nova Browser" 30sp ("Nova" vàng
+  gold), phụ đề "Trình duyệt siêu nhẹ — không thư viện ngoài", ô tìm kiếm
+  52dp (bấm mở màn tìm kiếm), nút Google duy nhất (logo "G" 4 màu dạng SVG
+  inline), chân trang "Nova Browser 1.0.4 — Nhà phát triển: LongBuSa" +
+  nút vàng gradient "Telegram: @longbusa". Không JS, không autofocus (quy
+  tắc 1.0.1). Trang chủ mặc định vẫn là Google như yêu cầu 1.0.2 — chỉ đổi
+  hình thức hiển thị; người dùng đặt trang chủ riêng vẫn dùng trang đó.
+- **Màu + nút:** Navy + Gold giữ nguyên từ 1.0.2; thêm token mới
+  (`dock_bg_*`, `dock_border_*`, `scrim`, `sheet_bg_*`, `divider_gold`,
+  `gold_gradient_*`, `text_danger`). Nút vàng gradient chỉ dùng cho 2 chỗ:
+  "Telegram: @longbusa" và "+ Tab mới". `windowLightStatusBar` /
+  `windowLightNavigationBar` theo theme. 10 vector icon mới cho các hàng
+  menu sheet (lịch sử, tải xuống, ẩn danh, máy tính, đọc, script, mật
+  khẩu, cài đặt, giới thiệu, xóa) + icon chia sẻ/dịch.
+- **Chế độ Classic:** `activity_main_classic.xml` = layout 1.0.3 + hàng địa
+  chỉ đáy (hiện khi `ui_address_pos` = 0, kèm số tab). Chuyển qua lại giữa
+  Dock/Classic bằng `recreate()` (tab được khôi phục từ saved state,
+  bug #74).
+
+### 10 tùy chỉnh giao diện mới (Cài đặt → Giao diện)
+
+| # | Key SharedPreferences | Lựa chọn | Mặc định | Áp dụng |
+|---|---|---|---|---|
+| 1 | `theme` (đã có) | Hệ thống / Sáng / Tối / AMOLED | Hệ thống | recreate |
+| 2 | `accent` (đã có) | Gold / Sapphire / Emerald / Wine / Royal / Silver | Gold | recreate |
+| 3 | `ui_bar_style` | Dock nổi (Arc) / Cổ điển (2 thanh) | Dock nổi | recreate |
+| 4 | `ui_address_pos` | Trong dock (dưới đáy) / Trên đầu | Dưới đáy | recreate (chỉ Classic) |
+| 5 | `ui_button_shape` | Tròn (pill) / Bo góc 12dp / Vuông 2dp | Tròn | recreate |
+| 6 | `ui_tab_style` | Xếp bài / Lưới 2 cột | Xếp bài | ngay khi mở chuyển tab |
+| 7 | `ui_font_scale` | Nhỏ 0.85 / Vừa 1.0 / Lớn 1.15 | Vừa | ngay (chữ giao diện) |
+| 8 | `ui_home_bg` | Navy chuyển sắc / Navy đặc / Ngà sáng | Chuyển sắc | ngay (tải lại about:home) |
+| 9 | `ui_anim` | Bật / Tắt hiệu ứng | Bật | ngay (0ms khi tắt) |
+| 10 | `ui_density` | Gọn 56dp / Thoải mái 64dp | Thoải mái | ngay (chiều cao dock) |
+
+### Lệch khỏi đặc tả (có chủ ý, ghi rõ)
+
+- **Nền dock/sheet/ô vẽ bằng code (`GradientDrawable`) thay vì drawable XML**
+  (`bg_dock.xml`, `bg_sheet.xml`, `bg_tile.xml`...): màu phụ thuộc theme +
+  accent + kiểu nút lúc chạy, XML tĩnh không làm được. Kết quả hiển thị
+  giống đặc tả. Chỉ `bg_btn_gold.xml` (gradient vàng tĩnh) làm bằng XML.
+- **Đánh số theme:** đặc tả §6 ghi 0 Sáng/1 Tối/2 AMOLED, nhưng code từ
+  1.0.2 dùng 0 hệ thống/1 sáng/2 tối/3 AMOLED — **giữ nguyên map của code**,
+  không đổi (đổi sẽ làm lệch theme đã lưu của người dùng).
+- **`paddingBottom` 96dp cho WebView (đặc tả §5.2) không áp được:** padding
+  của View không cuộn nội dung WebView; dock vẫn nổi đè lên đáy trang như
+  Arc thật. Nội dung ở đáy trang có thể bị dock che khi cuộn hết cỡ.
+- **Địa chỉ ở chế độ Classic + "dưới đáy":** hàng địa chỉ đáy là một hàng
+  riêng giữa WebView và thanh công cụ dưới (không nhét vào thanh nút).
+- **Trang chủ:** đặc tả viết lại `homeHtml()`; bản 1.0.2 đã bỏ `about:home`
+  theo yêu cầu Google mặc định — 1.0.4 khôi phục `about:home` nhưng nội
+  dung vẫn lấy Google làm trung tâm (ô tìm kiếm Google + nút Google).
+- **Vuốt dock để đổi tab (đặc tả §4.1):** chưa làm — dock hiện chỉ có bấm;
+  vuốt ngang trên thẻ trong màn chuyển tab đã làm.
+- **Icon khiên trên dock:** là chấm vàng 8dp (chỉ báo), không bấm được;
+  bật/tắt chặn quảng cáo qua khiên trong màn tìm kiếm (toast số đã chặn)
+  hoặc qua menu (không có mục chặn trong sheet — giữ như 1.0.3).
+
+### File thay đổi (so với 1.0.3)
+
+- Mới: `res/layout/activity_main_classic.xml`, `search_screen.xml`,
+  `menu_sheet.xml`, `tab_switcher.xml`, `item_tab_card.xml`;
+  `res/drawable/bg_btn_gold.xml`, `bg_dot_gold.xml`, `ic_share.xml`,
+  `ic_translate.xml`, `ic_history.xml`, `ic_download.xml`,
+  `ic_incognito.xml`, `ic_desktop.xml`, `ic_reader.xml`, `ic_script.xml`,
+  `ic_password.xml`, `ic_settings.xml`, `ic_about.xml`, `ic_clear.xml`.
+- Sửa: `src/vn/vxnqr/nova/MainActivity.java` (VERSION 1.0.4, UPDATE_URL
+  Nova-Browser, dock/search/sheet/deck/homeHtml, 8 pref mới, mục Giao diện
+  trong Cài đặt), `res/layout/activity_main.xml` (viết lại dock),
+  `res/values/colors.xml` (token mới), `res/values/styles.xml`
+  (windowLightStatusBar/NavigationBar), `res/values/strings.xml`
+  (chuỗi mới + about_text 1.0.4), `build.sh` (versionCode 5),
+  `README.md` (repo Nova-Browser, kích thước APK), `UI_DESIGN_v104.md`
+  (đặc tả, đã có từ trước).
+- Snapshot GitHub (`~/workspace/builds/nova_snapshot_paths`) đã cập nhật
+  khớp bộ source 1.0.4 — **CHƯA PUSH** (đẩy lên `LongBuSa/Nova-Browser`
+  để lượt sau làm).

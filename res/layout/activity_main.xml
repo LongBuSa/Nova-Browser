@@ -1,80 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 1.0.4: layout Arc Dock — WebView toan man hinh, dock pill noi o day
+     (Tab · Tim kiem · Menu), thanh tien trinh vang ngay tren dock.
+     address_bar + suggest_list van ton tai nhung an (visibility gone) de cac
+     duong code cu (setText, TextWatcher, showSuggest) khong NPE; o che do
+     dock, goi y chi hien trong man tim kiem toan man hinh. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
-
-    <LinearLayout
-        android:id="@+id/toolbar_top"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?android:attr/colorPrimary"
-        android:orientation="horizontal"
-        android:padding="6dp">
-
-        <ImageButton
-            android:id="@+id/btn_shield"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackground"
-            android:contentDescription="@string/menu_adblock"
-            android:src="@drawable/ic_shield" />
-
-        <EditText
-            android:id="@+id/address_bar"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_address"
-            android:hint="@string/addr_hint"
-            android:imeOptions="actionGo"
-            android:inputType="textUri"
-            android:maxLines="1"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#9AA7BD"
-            android:textSize="14sp" />
-
-        <ImageButton
-            android:id="@+id/btn_tabs_top"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackground"
-            android:contentDescription="@string/tabs_title"
-            android:src="@drawable/ic_tabs" />
-
-        <TextView
-            android:id="@+id/tab_count"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:textColor="#FFFFFF"
-            android:textSize="13sp" />
-    </LinearLayout>
-
-    <ProgressBar
-        android:id="@+id/progress"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:max="100"
-        android:progressTint="@color/gold"
-        android:visibility="gone" />
-
-    <ListView
-        android:id="@+id/suggest_list"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?android:attr/colorBackground"
-        android:visibility="gone" />
+    android:layout_height="match_parent">
 
     <vn.vxnqr.nova.PullRefreshLayout
         android:id="@+id/pull_refresh"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="match_parent">
 
         <FrameLayout
             android:id="@+id/web_container"
@@ -82,63 +20,133 @@
             android:layout_height="match_parent" />
     </vn.vxnqr.nova.PullRefreshLayout>
 
-    <!-- 1.0.2: duong vien vang gold ngan cach noi dung va thanh cong cu duoi. -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/gold" />
+    <!-- O dia chi an (giu cho code cu), khong bao gio hien o che do dock. -->
+    <EditText
+        android:id="@+id/address_bar"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
 
+    <ListView
+        android:id="@+id/suggest_list"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+
+    <!-- Thanh tien trinh vang 3dp, dat ngay tren dock (marginBottom 96dp). -->
+    <ProgressBar
+        android:id="@+id/progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="96dp"
+        android:max="100"
+        android:progressTint="@color/gold"
+        android:visibility="gone" />
+
+    <!-- Dock pill noi: cao 64dp, cach day va 2 ben 16dp, bo tron 32dp. -->
     <LinearLayout
-        android:id="@+id/toolbar_bottom"
+        android:id="@+id/dock"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="?android:attr/colorPrimary"
-        android:gravity="center"
-        android:orientation="horizontal">
+        android:layout_height="64dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp">
 
-        <ImageButton
-            android:id="@+id/btn_back"
+        <!-- Nut Tab (56dp) + badge so tab. -->
+        <FrameLayout
+            android:layout_width="56dp"
+            android:layout_height="56dp">
+
+            <ImageButton
+                android:id="@+id/btn_tabs"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/tabs_title"
+                android:src="@drawable/ic_tabs" />
+
+            <TextView
+                android:id="@+id/tab_count"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top|end"
+                android:gravity="center"
+                android:textColor="#14213D"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+
+        <!-- O tim kiem / dia chi trong dock (44dp), bam de mo man tim kiem. -->
+        <LinearLayout
+            android:id="@+id/dock_search"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="44dp"
             android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:contentDescription="@string/nav_back"
-            android:src="@drawable/ic_back" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
 
-        <ImageButton
-            android:id="@+id/btn_forward"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:contentDescription="@string/nav_forward"
-            android:src="@drawable/ic_forward" />
+            <ImageView
+                android:id="@+id/dock_search_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_search" />
 
-        <ImageButton
-            android:id="@+id/btn_home"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:contentDescription="@string/nav_home"
-            android:src="@drawable/ic_home" />
+            <TextView
+                android:id="@+id/dock_url"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="middle"
+                android:maxLines="1"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/addr_hint"
+                android:textSize="15sp" />
 
-        <ImageButton
-            android:id="@+id/btn_tabs"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
-            android:contentDescription="@string/tabs_title"
-            android:src="@drawable/ic_tabs" />
+            <!-- Cham khien 8dp: hien khi dang chan quang cao tren trang. -->
+            <View
+                android:id="@+id/dock_shield_dot"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@drawable/bg_dot_gold"
+                android:visibility="gone" />
+        </LinearLayout>
 
+        <!-- Nut Menu (56dp). -->
         <ImageButton
             android:id="@+id/btn_menu"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="?android:attr/selectableItemBackground"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/menu_settings"
             android:src="@drawable/ic_menu" />
     </LinearLayout>
-</LinearLayout>
+
+    <!-- Man tim kiem toan man hinh (overlay). -->
+    <include
+        android:id="@+id/search_screen"
+        layout="@layout/search_screen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <!-- Menu sheet truot len (overlay). -->
+    <include
+        android:id="@+id/menu_sheet"
+        layout="@layout/menu_sheet"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+</FrameLayout>

@@ -2,6 +2,7 @@ package vn.vxnqr.nova;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.app.DownloadManager;
 import android.app.PictureInPictureParams;
 import android.print.PrintManager;
@@ -17,6 +18,8 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -27,10 +30,14 @@ import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Rational;
+import android.view.GestureDetector;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -88,13 +95,14 @@ public class MainActivity extends Activity {
             M_TRANSLATE = 15, M_SAVE_OFFLINE = 16, M_SCREENSHOT = 17, M_PRINT = 18,
             M_COOKIES = 19, M_PAGE_INFO = 20, M_PASSWORDS = 21, M_USERSCRIPTS = 22,
             M_SETTINGS = 23, M_ABOUT = 24, M_UPDATE = 25, M_REFRESH = 26, M_CLOSE_TAB = 27,
-            M_ADBLOCK = 28, M_PIP = 29, M_TRANSLATE_BACK = 30, M_ADD_BOOKMARK = 31;
+            M_ADBLOCK = 28, M_PIP = 29, M_TRANSLATE_BACK = 30, M_ADD_BOOKMARK = 31,
+            M_HOME = 32, M_CLEAR_DATA = 33; // 1.0.4: o Trang chu + hang Xoa du lieu cua menu sheet
 
     private static final int REQ_SCAN_QR = 1001;
     private static final int REQ_STORAGE = 1002;
     private static final int REQ_IMPORT_SCRIPT = 1003;
-    private static final String VERSION = "1.0.3";
-    private static final String UPDATE_URL = "https://api.github.com/repos/LongBuSa/NovaBrowser/releases/latest";
+    private static final String VERSION = "1.0.4";
+    private static final String UPDATE_URL = "https://api.github.com/repos/LongBuSa/Nova-Browser/releases/latest"; // 1.0.4: repo that co gach ngang (LongBuSa/Nova-Browser) — truoc day thieu gach ngang nen OTA 404
 
     private static final String DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
     private static final String MOBILE_UA = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
@@ -124,6 +132,17 @@ public class MainActivity extends Activity {
     private ListView suggestList;
     private LinearLayout toolbarTop, toolbarBottom;
     private ImageButton btnShield;
+    // 1.0.4 (Arc Dock): cac view chi co trong layout dock (null o che do Classic).
+    private LinearLayout dockView, dockSearchView;
+    private TextView dockUrlView;
+    private View dockShieldDot;
+    private View searchScreenView, menuSheetView;
+    private EditText searchInput;
+    private TextView searchSuggestLabel, searchHistoryLabel;
+    private ListView searchSuggestList, searchHistoryList;
+    private LinearLayout searchQuickRow;
+    private boolean dockHidden = false; // dock dang an do cuon xuong
+    private Dialog tabSwitcherDialog = null; // 1.0.4: de dong tu onBackPressed
 
     private final List<Tab> tabs = new ArrayList<>();
     private int currentTab = -1;
@@ -151,6 +170,19 @@ public class MainActivity extends Activity {
     private int prefEngine() { return prefs.getInt("engine", 0); }
     private int prefTextZoom() { return prefs.getInt("text_zoom", 100); }
     private String prefHome() { return prefs.getString("homepage", "https://www.google.com"); } // 1.0.2: trang chu mac dinh la Google
+
+    // 1.0.4: 8 tuy chinh giao dien moi (dac ta §6). theme/accent da co tu truoc.
+    // Luu y: danh so theme trong dac ta (0 Light/1 Dark/2 AMOLED) KHAC voi code
+    // (0 he thong, 1 sang, 2 toi, 3 AMOLED) — giu nguyen map cua code.
+    private int prefBarStyle() { return prefs.getInt("ui_bar_style", 0); } // 0 Arc dock, 1 Classic
+    private int prefAddressPos() { return prefs.getInt("ui_address_pos", 0); } // 0 day (dock), 1 tren dau (Classic)
+    private int prefButtonShape() { return prefs.getInt("ui_button_shape", 0); } // 0 pill, 1 bo 12dp, 2 vuong 2dp
+    private int prefTabStyle() { return prefs.getInt("ui_tab_style", 0); } // 0 xep bai, 1 luoi 2 cot
+    private float prefFontScale() { return prefs.getFloat("ui_font_scale", 1.0f); } // 0.85 / 1.0 / 1.15
+    private int prefHomeBg() { return prefs.getInt("ui_home_bg", 0); } // 0 gradient, 1 navy dac, 2 nga sang
+    private boolean prefAnim() { return prefs.getBoolean("ui_anim", true); }
+    private int prefDensity() { return prefs.getInt("ui_density", 1); } // 0 gon, 1 thoai mai
+    private boolean isDockMode() { return prefBarStyle() == 0; }
 
     private int accentColor() {
         // 1.0.2: bang mau nhan sang trong Navy + Gold — mac dinh Vang Gold.
@@ -203,10 +235,13 @@ public class MainActivity extends Activity {
     // nen status bar xanh #2196F3 trong khi toolbar den #0f0f0f (mau theme-color cua YouTube)
     // sau khi quay lai trang chu. Ham nay doi mau ca 3 cho cung luc.
     private void applyBarColors(int color) {
-        toolbarTop.setBackgroundColor(color);
-        toolbarBottom.setBackgroundColor(color);
+        // 1.0.4: toolbarTop/toolbarBottom khong ton tai o che do dock (null) —
+        // guard de khong NPE. Che do dock: status bar trong suot, WebView chay
+        // tran len tren (FLAG_TRANSLUCENT_STATUS dat o onCreate).
+        if (toolbarTop != null) toolbarTop.setBackgroundColor(color);
+        if (toolbarBottom != null) toolbarBottom.setBackgroundColor(color);
         if (Build.VERSION.SDK_INT >= 21) {
-            getWindow().setStatusBarColor(color);
+            getWindow().setStatusBarColor(isDockMode() ? Color.TRANSPARENT : color);
         }
         if (Build.VERSION.SDK_INT >= 23) {
             View decor = getWindow().getDecorView();
@@ -222,6 +257,220 @@ public class MainActivity extends Activity {
         return lum > 160;
     }
 
+    // ================= 1.0.4: Arc Dock x Navy-Gold Luxe =================
+    // Mau chu/nen theo theme hien tai (dung cho dock, sheet, man tim kiem,
+    // trang chu about:home). Theme sang = ivory #FAF7F0 + muc #14213D;
+    // theme toi = navy #0F1B2D + chu kem #F2EDE3; AMOLED = den #000000.
+    private boolean isLightTheme() {
+        int theme = prefs.getInt("theme", 0);
+        if (theme == 1) return true;
+        if (theme == 2 || theme == 3) return false;
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return night != Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private int themeBgColor() {
+        int theme = prefs.getInt("theme", 0);
+        if (theme == 3) return 0xFF000000;
+        return isLightTheme() ? 0xFFFAF7F0 : 0xFF0F1B2D;
+    }
+
+    private int themeTextColor() { return isLightTheme() ? 0xFF14213D : 0xFFF2EDE3; }
+    private int themeHintColor() { return isLightTheme() ? 0xFF4A5568 : 0xFF9AA7BD; }
+
+    // Ban kinh bo goc theo tuy chinh ui_button_shape: 0 pill, 1 bo 12dp, 2 vuong 2dp.
+    private float shapeRadiusDp(float pillRadius) {
+        int s = prefButtonShape();
+        if (s == 1) return 12f;
+        if (s == 2) return 2f;
+        return pillRadius;
+    }
+
+    private GradientDrawable roundedBg(int color, float radiusDp) {
+        float d = getResources().getDisplayMetrics().density;
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setCornerRadius(radiusDp * d);
+        g.setColor(color);
+        return g;
+    }
+
+    // Ap dung cac tuy chinh giao dien len cac view — goi o onCreate, onResume
+    // va ngay sau khi doi tuy chinh trong Cai dat (co/xo, font, mat do ap ngay
+    // khong can recreate; theme/accent/kieu thanh/kieu nut van recreate).
+    private void applyUiPrefs() {
+        float d = getResources().getDisplayMetrics().density;
+        boolean compact = prefDensity() == 0;
+        boolean light = isLightTheme();
+        if (dockView != null) {
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.RECTANGLE);
+            g.setCornerRadius(shapeRadiusDp(32f) * d);
+            g.setColor(light ? 0xFFFFFFFF : (prefs.getInt("theme", 0) == 3 ? 0xFF000000 : 0xFF101B30));
+            g.setStroke((int) (1 * d), light ? 0x8CC6A15B : 0x66C6A15B);
+            dockView.setBackground(g);
+            ViewGroup.LayoutParams lp = dockView.getLayoutParams();
+            lp.height = (int) ((compact ? 56 : 64) * d);
+            dockView.setLayoutParams(lp);
+            if (dockSearchView != null) {
+                dockSearchView.setBackground(roundedBg(light ? 0xFFEFEAE0 : 0xFF1B2A45, 20f));
+            }
+            if (dockUrlView != null) {
+                dockUrlView.setTextColor(themeTextColor());
+                dockUrlView.setTextSize(15f * prefFontScale());
+            }
+            // Badge so tab: vong tron accent (chi o che do dock; Classic giu
+            // dang text "%d tab" trong thanh tren).
+            if (tabCountView != null) {
+                GradientDrawable badge = new GradientDrawable();
+                badge.setShape(GradientDrawable.OVAL);
+                badge.setColor(accentColor());
+                tabCountView.setBackground(badge);
+                tabCountView.setTextColor(0xFF14213D);
+            }
+            // Icon dock theo theme (icon goc mau kem, tren dock trang se chim).
+            View bt = findViewById(R.id.btn_tabs);
+            if (bt instanceof ImageButton) ((ImageButton) bt).setColorFilter(themeTextColor());
+            View bm = findViewById(R.id.btn_menu);
+            if (bm instanceof ImageButton) ((ImageButton) bm).setColorFilter(themeTextColor());
+            View si = findViewById(R.id.dock_search_icon);
+            if (si instanceof ImageView) ((ImageView) si).setColorFilter(themeHintColor());
+        }
+        if (searchScreenView != null) {
+            searchScreenView.setBackgroundColor(light ? 0xFFFAF7F0 : 0xFF0F1B2D);
+            if (searchInput != null) {
+                searchInput.setBackground(roundedBg(light ? 0xFFFFFFFF : 0xFF1B2A45, 26f));
+                searchInput.setTextColor(themeTextColor());
+                searchInput.setHintTextColor(themeHintColor());
+            }
+            View cancel = findViewById(R.id.search_cancel);
+            if (cancel instanceof Button) ((Button) cancel).setTextColor(accentColor());
+            View qg = findViewById(R.id.quick_google);
+            if (qg != null) {
+                GradientDrawable qgb = roundedBg(light ? 0xFFFFFFFF : 0xFF1B2A45, 26f);
+                qgb.setStroke((int) (1 * d), 0x40C6A15B);
+                qg.setBackground(qgb);
+                if (qg instanceof Button) ((Button) qg).setTextColor(themeTextColor());
+            }
+        }
+        if (menuSheetView != null) {
+            View body = menuSheetView.findViewById(R.id.sheet_body);
+            if (body != null) {
+                GradientDrawable sg = new GradientDrawable();
+                sg.setShape(GradientDrawable.RECTANGLE);
+                sg.setCornerRadii(new float[]{24 * d, 24 * d, 24 * d, 24 * d, 0, 0, 0, 0});
+                sg.setColor(light ? 0xFFFAF7F0 : 0xFF0F1B2D);
+                body.setBackground(sg);
+            }
+        }
+        if (progressBar != null && Build.VERSION.SDK_INT >= 21) {
+            progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor()));
+        }
+    }
+
+    // An/hien dock khi cuon trang (chi che do dock). 200ms, tat khi ui_anim=false.
+    private void applyDock(boolean show) {
+        if (dockView == null) return;
+        dockHidden = !show;
+        if (!prefAnim()) {
+            dockView.setVisibility(show ? View.VISIBLE : View.GONE);
+            return;
+        }
+        float d = getResources().getDisplayMetrics().density;
+        if (show) {
+            dockView.setVisibility(View.VISIBLE);
+            dockView.animate().translationY(0).alpha(1f).setDuration(200).start();
+        } else {
+            dockView.animate().translationY(64 * d).alpha(0f).setDuration(200)
+                    .withEndAction(new Runnable() {
+                        @Override public void run() { dockView.setVisibility(View.GONE); }
+                    }).start();
+        }
+    }
+
+    // Dong bo URL len moi cho hien thi — o dia chi (Classic) + dock (Dock).
+    // about:home hien hint thay vi URL noi bo.
+    private void setUrlText(String url) {
+        String show = (url == null) ? "" : url;
+        if ("about:home".equals(show)) show = "";
+        if (addressBar != null) addressBar.setText(show);
+        if (dockUrlView != null) {
+            dockUrlView.setText(show.isEmpty() ? getString(R.string.addr_hint) : show);
+        }
+        updateShieldDot();
+    }
+
+    // Cham khien 8dp tren dock: hien khi dang chan quang cao va da chan it nhat 1.
+    private void updateShieldDot() {
+        if (dockShieldDot == null) return;
+        Tab t = cur();
+        int b = 0;
+        if (t != null) { synchronized (t) { b = t.blocked; } }
+        dockShieldDot.setVisibility(prefAdblock() && b > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    private void hideSuggestLists() {
+        if (suggestList != null) suggestList.setVisibility(View.GONE);
+        if (searchSuggestList != null) searchSuggestList.setVisibility(View.GONE);
+        if (searchSuggestLabel != null) searchSuggestLabel.setVisibility(View.GONE);
+    }
+
+    // Trang chu noi bo about:home — o tim kiem Google + nut Google + chan
+    // trang LongBuSa. Khong JS: o tim kiem la link, bam de mo man tim kiem
+    // toan man hinh (nova://search); nut Google la link thuong.
+    // Nen theo tuy chinh ui_home_bg: 0 gradient theo theme, 1 navy dac, 2 nga sang.
+    private String homeHtml() {
+        int homeBg = prefHomeBg();
+        boolean dark;
+        String bgCss;
+        if (homeBg == 1) { dark = true; bgCss = "#0B1220"; }
+        else if (homeBg == 2) { dark = false; bgCss = "#FAF7F0"; }
+        else if (isLightTheme()) { dark = false; bgCss = "linear-gradient(180deg,#FAF7F0,#FFFFFF)"; }
+        else { dark = true; bgCss = "linear-gradient(180deg,#0B1220,#0F1B2D)"; }
+        String text = dark ? "#F2EDE3" : "#14213D";
+        String sub = dark ? "#9AA7BD" : "#4A5568";
+        String boxBg = dark ? "#1B2A45" : "#FFFFFF";
+        StringBuilder h = new StringBuilder();
+        h.append("<!DOCTYPE html><html><head><meta charset='utf-8'>");
+        h.append("<meta name='viewport' content='width=device-width,initial-scale=1'>");
+        h.append("<style>body{margin:0;padding:24px;display:flex;flex-direction:column;");
+        h.append("align-items:center;justify-content:center;min-height:100vh;box-sizing:border-box;");
+        h.append("background:").append(bgCss).append(";font-family:sans-serif;color:").append(text).append("}");
+        h.append("h1{font-size:30px;margin:0 0 8px}.gold{color:#C6A15B}");
+        h.append("p{font-size:14px;color:").append(sub).append(";margin:0 0 24px;text-align:center}");
+        h.append(".search{width:100%;max-width:480px;height:52px;border-radius:26px;background:");
+        h.append(boxBg).append(";border:1px solid #40C6A15B;display:flex;align-items:center;");
+        h.append("padding:0 16px;box-sizing:border-box;color:").append(sub);
+        h.append(";font-size:15px;text-decoration:none}");
+        h.append(".gbtn{display:flex;align-items:center;gap:10px;height:52px;border-radius:26px;");
+        h.append("background:").append(boxBg).append(";border:1px solid #40C6A15B;padding:0 24px;");
+        h.append("margin-top:16px;color:").append(text).append(";font-size:15px;text-decoration:none}");
+        h.append(".footer{margin-top:auto;padding-top:48px;font-size:12px;color:");
+        h.append(sub).append(";text-align:center}");
+        h.append(".tg{display:inline-block;margin-top:12px;padding:12px 24px;border-radius:24px;");
+        h.append("background:linear-gradient(90deg,#E3C98F,#9A7B2D);color:#14213D;");
+        h.append("font-weight:bold;font-size:15px;text-decoration:none}</style></head><body>");
+        h.append("<h1><span class='gold'>Nova</span> Browser</h1>");
+        h.append("<p>Trình duyệt siêu nhẹ — không thư viện ngoài</p>");
+        h.append("<a class='search' href='nova://search'>");
+        h.append("<svg width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='");
+        h.append(sub).append("' stroke-width='2'><circle cx='11' cy='11' r='7'/>");
+        h.append("<line x1='16.5' y1='16.5' x2='21' y2='21'/></svg>");
+        h.append("<span style='margin-left:8px'>Tìm kiếm hoặc nhập địa chỉ web</span></a>");
+        h.append("<a class='gbtn' href='https://www.google.com'>");
+        h.append("<svg width='24' height='24' viewBox='0 0 24 24'>");
+        h.append("<path fill='#4285F4' d='M23.5 12.3c0-.9-.1-1.5-.3-2.2H12v4.3h6.5c-.1 1.1-.8 2.7-2.4 3.8l3.7 2.9c2.3-2.1 3.7-5.2 3.7-8.8z'/>");
+        h.append("<path fill='#34A853' d='M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.7-2.9c-1 .7-2.4 1.2-4.2 1.2-3.2 0-5.9-2.1-6.8-5.1L1.3 17.2C3.3 21.2 7.3 24 12 24z'/>");
+        h.append("<path fill='#FBBC05' d='M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L1.3 6.8C.5 8.4 0 10.1 0 12s.5 3.6 1.3 5.2l3.9-2.9z'/>");
+        h.append("<path fill='#EA4335' d='M12 4.7c1.8 0 3 .8 3.7 1.4l3.3-3.2C17.9 1.1 15.2 0 12 0 7.3 0 3.3 2.8 1.3 6.8l3.9 2.9c.9-2.9 3.6-5 6.8-5z'/>");
+        h.append("</svg><span>Google</span></a>");
+        h.append("<div class='footer'>Nova Browser ").append(VERSION);
+        h.append(" — Nhà phát triển: LongBuSa<br>");
+        h.append("<a class='tg' href='https://t.me/longbusa'>Telegram: @longbusa</a></div>");
+        h.append("</body></html>");
+        return h.toString();
+    }
+
     // ================= onCreate =================
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -231,7 +480,8 @@ public class MainActivity extends Activity {
         if (isIncognito()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         }
-        setContentView(R.layout.activity_main);
+        // 1.0.4: kieu thanh cong cu — 0 Arc Dock (mac dinh), 1 Classic (2 thanh cu).
+        setContentView(isDockMode() ? R.layout.activity_main : R.layout.activity_main_classic);
         // 1.0.3 (bug #112): Db (dau trang + lich su) CHI mo o process chinh.
         // Truoc day IncognitoActivity cung mo cung file nova.db tu process
         // :incognito — 2 process cung mo 1 file SQLite de gay "database is
@@ -244,13 +494,49 @@ public class MainActivity extends Activity {
 
         webContainer = findViewById(R.id.web_container);
         pullRefresh = findViewById(R.id.pull_refresh);
-        addressBar = findViewById(R.id.address_bar);
         tabCountView = findViewById(R.id.tab_count);
         progressBar = findViewById(R.id.progress);
         suggestList = findViewById(R.id.suggest_list);
         toolbarTop = findViewById(R.id.toolbar_top);
         toolbarBottom = findViewById(R.id.toolbar_bottom);
-        btnShield = findViewById(R.id.btn_shield);
+        if (isDockMode()) {
+            // 1.0.4: layout dock — khong co toolbar tren/duoi, khong co nut
+            // Back/Forward/Home rieng (Back = nut he thong, Forward/Home o menu
+            // sheet); o dia chi an (giu cho code cu), goi y o man tim kiem.
+            dockView = findViewById(R.id.dock);
+            dockSearchView = findViewById(R.id.dock_search);
+            dockUrlView = findViewById(R.id.dock_url);
+            dockShieldDot = findViewById(R.id.dock_shield_dot);
+            searchScreenView = findViewById(R.id.search_screen);
+            menuSheetView = findViewById(R.id.menu_sheet);
+            searchInput = findViewById(R.id.search_input);
+            searchSuggestLabel = findViewById(R.id.search_suggest_label);
+            searchHistoryLabel = findViewById(R.id.search_history_label);
+            searchSuggestList = findViewById(R.id.search_suggest_list);
+            searchHistoryList = findViewById(R.id.search_history_list);
+            searchQuickRow = findViewById(R.id.search_quick_row);
+            addressBar = findViewById(R.id.address_bar); // an, giu cho code cu
+            btnShield = null; // khien o man tim kiem (search_shield)
+            if (Build.VERSION.SDK_INT >= 21) {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+            }
+        } else {
+            // Classic: vi tri dia chi theo ui_address_pos — 0 o day (mac dinh),
+            // 1 tren dau (nhu cu). O day thi an thanh tren, hien hang dia chi day.
+            if (prefAddressPos() == 0) {
+                if (toolbarTop != null) toolbarTop.setVisibility(View.GONE);
+                View row = findViewById(R.id.address_row_bottom);
+                if (row != null) row.setVisibility(View.VISIBLE);
+                addressBar = findViewById(R.id.address_bar_bottom);
+                btnShield = findViewById(R.id.btn_shield_bottom);
+                // So tab hien o hang dia chi day (thanh tren da an).
+                View tc = findViewById(R.id.tab_count_bottom);
+                if (tc != null) { tc.setVisibility(View.VISIBLE); tabCountView = (TextView) tc; }
+            } else {
+                addressBar = findViewById(R.id.address_bar);
+                btnShield = findViewById(R.id.btn_shield);
+            }
+        }
 
         // Mau thanh cong cu + status bar theo theme (bug #4, 1.0.2: mau navy)
         applyBarColors(barColor());
@@ -270,33 +556,103 @@ public class MainActivity extends Activity {
             }
         });
 
-        findViewById(R.id.btn_back).setOnClickListener(new View.OnClickListener() {
+        // 1.0.4: nut Back/Forward/Home/Tab-tren chi co o che do Classic —
+        // setClick bo qua neu id khong ton tai (che do dock).
+        setClick(R.id.btn_back, new View.OnClickListener() {
             @Override public void onClick(View v) { Tab t = cur(); if (t != null && t.wv.canGoBack()) t.wv.goBack(); }
         });
-        findViewById(R.id.btn_forward).setOnClickListener(new View.OnClickListener() {
+        setClick(R.id.btn_forward, new View.OnClickListener() {
             @Override public void onClick(View v) { Tab t = cur(); if (t != null && t.wv.canGoForward()) t.wv.goForward(); }
         });
-        findViewById(R.id.btn_home).setOnClickListener(new View.OnClickListener() {
+        setClick(R.id.btn_home, new View.OnClickListener() {
             @Override public void onClick(View v) { goHome(); }
         });
         View.OnClickListener tabsClick = new View.OnClickListener() {
             @Override public void onClick(View v) { showTabSwitcher(); }
         };
         findViewById(R.id.btn_tabs).setOnClickListener(tabsClick);
-        findViewById(R.id.btn_tabs_top).setOnClickListener(tabsClick);
+        setClick(R.id.btn_tabs_top, tabsClick);
         findViewById(R.id.btn_menu).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showMenu(v); }
-        });
-        btnShield.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                Tab t = cur();
-                int b = 0;
-                if (t != null) { synchronized (t) { b = t.blocked; } }
-                // 1.0.3: CHI hien so quang cao da chan — bo han phan so luat
-                // ("• N luat") khoi moi cho hien thi (VXNQR yeu cau).
-                Toast.makeText(MainActivity.this, getString(R.string.blocked_count, b), Toast.LENGTH_SHORT).show();
+                // 1.0.4: dock mo menu sheet, Classic mo PopupMenu cu.
+                if (isDockMode()) openMenuSheet();
+                else showMenu(v);
             }
         });
+        if (btnShield != null) btnShield.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showBlockedToast(); }
+        });
+
+        if (isDockMode()) {
+            // 1.0.4: bam o tim kiem trong dock (hoac URL) -> mo man tim kiem.
+            View.OnClickListener openSearch = new View.OnClickListener() {
+                @Override public void onClick(View v) { openSearchScreen(); }
+            };
+            if (dockSearchView != null) dockSearchView.setOnClickListener(openSearch);
+            if (dockUrlView != null) dockUrlView.setOnClickListener(openSearch);
+            // Man tim kiem: nhap + Huy + khien + Google nhanh.
+            if (searchInput != null) {
+                searchInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                    @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                        if (actionId == EditorInfo.IME_ACTION_GO || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
+                            navigate(searchInput.getText().toString());
+                            closeSearchScreen();
+                            hideKeyboard();
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+                searchInput.addTextChangedListener(new TextWatcher() {
+                    @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+                    @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
+                    @Override public void afterTextChanged(Editable s) {
+                        if (!searchInput.hasFocus()) return;
+                        if (suggestTask != null) suggestHandler.removeCallbacks(suggestTask);
+                        final String q = s.toString();
+                        suggestTask = new Runnable() {
+                            @Override public void run() { fetchSuggest(q); }
+                        };
+                        suggestHandler.postDelayed(suggestTask, 300);
+                    }
+                });
+            }
+            setClick(R.id.search_cancel, new View.OnClickListener() {
+                @Override public void onClick(View v) { closeSearchScreen(); }
+            });
+            setClick(R.id.search_shield, new View.OnClickListener() {
+                @Override public void onClick(View v) { showBlockedToast(); }
+            });
+            setClick(R.id.quick_google, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    navigate("https://www.google.com");
+                    closeSearchScreen();
+                }
+            });
+            // Menu sheet: bam scrim de dong, bam chan trang de mo Telegram.
+            setClick(R.id.sheet_scrim, new View.OnClickListener() {
+                @Override public void onClick(View v) { closeMenuSheet(); }
+            });
+            setClick(R.id.sheet_footer, new View.OnClickListener() {
+                @Override public void onClick(View v) { openTelegram(); }
+            });
+            // An dock khi ban phim mo (man tim kiem dang nhap).
+            final View rootView = findViewById(R.id.root);
+            if (rootView != null) {
+                rootView.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override public void onGlobalLayout() {
+                        Rect r = new Rect();
+                        rootView.getWindowVisibleDisplayFrame(r);
+                        int screenH = rootView.getRootView().getHeight();
+                        boolean kbOpen = screenH > 0 && (screenH - r.bottom) > screenH * 0.15;
+                        if (dockView != null) {
+                            dockView.setVisibility(kbOpen ? View.GONE : (dockHidden ? View.GONE : View.VISIBLE));
+                        }
+                    }
+                });
+            }
+        }
+        applyUiPrefs();
 
         addressBar.setOnEditorActionListener(new TextView.OnEditorActionListener() {
             @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
@@ -392,9 +748,27 @@ public class MainActivity extends Activity {
     private void hideKeyboard() {
         try {
             InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-            imm.hideSoftInputFromWindow(addressBar.getWindowToken(), 0);
-            addressBar.clearFocus();
+            View f = getCurrentFocus();
+            if (f != null) imm.hideSoftInputFromWindow(f.getWindowToken(), 0);
+            else if (addressBar != null) imm.hideSoftInputFromWindow(addressBar.getWindowToken(), 0);
+            if (addressBar != null) addressBar.clearFocus();
+            if (searchInput != null) searchInput.clearFocus();
         } catch (Exception ignored) {}
+    }
+
+    // 1.0.4: gan click neu view ton tai (id chi co o 1 trong 2 layout).
+    private void setClick(int id, View.OnClickListener l) {
+        View v = findViewById(id);
+        if (v != null) v.setOnClickListener(l);
+    }
+
+    // 1.0.3: CHI hien so quang cao da chan — bo han phan so luat ("• N luat")
+    // khoi moi cho hien thi (VXNQR yeu cau).
+    private void showBlockedToast() {
+        Tab t = cur();
+        int b = 0;
+        if (t != null) { synchronized (t) { b = t.blocked; } }
+        Toast.makeText(this, getString(R.string.blocked_count, b), Toast.LENGTH_SHORT).show();
     }
 
     private Tab cur() {
@@ -425,15 +799,15 @@ public class MainActivity extends Activity {
         currentTab = idx;
         Tab t = tabs.get(idx);
         try { t.wv.onResume(); } catch (Exception ignored) {}
-        // 1.0.2 (bug #109): tab khoi phuc co URL rong thi ve Google thay vi
+        // 1.0.2 (bug #109): tab khoi phuc co URL rong thi ve trang chu thay vi
         // de trang trang.
         if (t.url == null || t.url.isEmpty()) {
-            loadInTab(t, "https://www.google.com");
+            goHome();
         }
         if (t.wv.getParent() == null) webContainer.addView(t.wv);
         pullRefresh.setWebView(t.wv);
-        addressBar.setText(t.url == null ? "" : t.url);
-        suggestList.setVisibility(View.GONE); // bug #2: doi tab khong duoc mo dropdown
+        setUrlText(t.url == null ? "" : t.url);
+        hideSuggestLists(); // bug #2: doi tab khong duoc mo dropdown
         updateTabCount();
         applyThemeColor(t);
     }
@@ -465,7 +839,10 @@ public class MainActivity extends Activity {
     }
 
     private void updateTabCount() {
-        tabCountView.setText(getString(R.string.tab_count, tabs.size()));
+        if (tabCountView == null) return;
+        // 1.0.4: che do dock chi hien so trong badge tron; Classic hien "%d tab".
+        if (isDockMode()) tabCountView.setText(String.valueOf(tabs.size()));
+        else tabCountView.setText(getString(R.string.tab_count, tabs.size()));
     }
 
     private void goHome() {
@@ -473,13 +850,19 @@ public class MainActivity extends Activity {
         // go cac web nhanh khac (YouTube/Wikipedia/Coc Coc) va bo han trang
         // chu tuy chinh about:home. Neu nguoi dung dat trang chu rieng trong
         // Cai dat thi dung trang do; de trong thi ve Google.
+        // 1.0.4: trang chu mac dinh GIO la about:home — o tim kiem Google +
+        // nut Google + chan trang LongBuSa (van giu Google lam mac dinh cua
+        // 1.0.2, chi doi hinh thuc hien thi). Trang chu rieng van dung nhu cu.
         Tab t = cur();
         if (t == null) return;
         synchronized (t) { t.blocked = 0; }
         t.askedMedia.clear();
-        suggestList.setVisibility(View.GONE);
+        hideSuggestLists();
         String home = prefHome();
-        if (home == null || home.isEmpty()) home = "https://www.google.com";
+        if (home == null || home.isEmpty() || home.equals("https://www.google.com")) {
+            loadInTab(t, "about:home");
+            return;
+        }
         navigate(home);
     }
 
@@ -488,7 +871,7 @@ public class MainActivity extends Activity {
         if (t == null) return;
         // 1.0.2 (bug #107): go tim kiem rong -> Google voi q rong, vo nghia.
         if (input == null || input.trim().isEmpty()) return;
-        suggestList.setVisibility(View.GONE); // bug #2: dieu huong la dong dropdown
+        hideSuggestLists(); // bug #2: dieu huong la dong dropdown
         String url = Util.normalizeUrl(input);
         if (url == null) url = Util.searchUrl(input.trim(), prefEngine());
         loadInTab(t, url);
@@ -498,6 +881,11 @@ public class MainActivity extends Activity {
         t.url = url;
         synchronized (t) { t.blocked = 0; }
         t.askedMedia.clear();
+        if ("about:home".equals(url)) {
+            // 1.0.4: trang chu noi bo — tai HTML tu homeHtml().
+            t.wv.loadDataWithBaseURL("about:home", homeHtml(), "text/html", "UTF-8", null);
+            return;
+        }
         t.wv.loadUrl(url);
     }
 
@@ -547,6 +935,20 @@ public class MainActivity extends Activity {
         s.setTextZoom(prefTextZoom());
         s.setUserAgentString(MOBILE_UA);
 
+        // 1.0.4: cuon xuong an dock, cuon len hien lai (chi che do dock, chi tab
+        // hien tai; nguong 8px de khong nhay khi cuon nhe).
+        if (Build.VERSION.SDK_INT >= 23) {
+            wv.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+                @Override public void onScrollChange(View v, int sx, int sy, int osx, int osy) {
+                    if (!isDockMode() || tab != cur()) return;
+                    int dy = sy - osy;
+                    if (Math.abs(dy) < 8) return;
+                    if (dy > 0 && !dockHidden) applyDock(false);
+                    else if (dy < 0 && dockHidden) applyDock(true);
+                }
+            });
+        }
+
         wv.addJavascriptInterface(new Object() {
             @JavascriptInterface
             public void savePass(final String user, final String pass) {
@@ -578,6 +980,12 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                // 1.0.4: link noi bo cua trang chu about:home — bam o tim kiem thi
+                // mo man tim kiem toan man hinh thay vi mo app ngoai.
+                if ("nova://search".equals(url)) {
+                    openSearchScreen();
+                    return true;
+                }
                 if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("about:")
                         || url.startsWith("view-source:") || url.startsWith("data:")) {
                     return false; // de WebView tu tai
@@ -642,9 +1050,9 @@ public class MainActivity extends Activity {
                 }
                 Tab c = cur(); // 1.0.2 (bug #108): cur() co the null -> tranh NPE
                 if (c != null && view == c.wv) {
-                    addressBar.setText(url);
+                    setUrlText(url);
                     progressBar.setVisibility(View.VISIBLE);
-                    suggestList.setVisibility(View.GONE); // bug #2
+                    hideSuggestLists(); // bug #2
                 }
                 // Userscript document-start KHONG chay o day nua (1.0.2, bug #79):
                 // onPageStarted qua muon, JS co the chay trong context cua trang cu.
@@ -690,7 +1098,7 @@ public class MainActivity extends Activity {
                 tab.thumb = null;
                 Tab c = cur(); // 1.0.2 (bug #108): tranh NPE khi cur() null
                 if (c != null && view == c.wv) {
-                    addressBar.setText(url);
+                    setUrlText(url);
                     progressBar.setVisibility(View.GONE);
                     pullRefresh.setRefreshing(false);
                     applyThemeColor(tab);
@@ -906,11 +1314,11 @@ public class MainActivity extends Activity {
         // Google Suggest — trong an danh la ro ri noi dung go sang ben thu
         // ba. An danh khong goi y mang, an luon dropdown.
         if (isIncognito()) {
-            suggestList.setVisibility(View.GONE);
+            hideSuggestLists();
             return;
         }
         if (q == null || q.trim().isEmpty()) {
-            suggestList.setVisibility(View.GONE);
+            hideSuggestLists();
             return;
         }
         suggestQuery = q; // bug #2/#37: nho query de kiem tra khi ket qua ve
@@ -984,6 +1392,36 @@ public class MainActivity extends Activity {
     }
 
     private void showSuggest(final List<String> items) {
+        // 1.0.4: che do dock — goi y hien trong man tim kiem toan man hinh
+        // (searchInput focus), khong bao gio de len WebView (quy tac 1.0.1).
+        if (isDockMode()) {
+            if (items.isEmpty() || searchScreenView == null
+                    || searchScreenView.getVisibility() != View.VISIBLE
+                    || searchInput == null || !searchInput.hasFocus()
+                    || searchSuggestList == null) {
+                if (searchSuggestList != null) searchSuggestList.setVisibility(View.GONE);
+                if (searchSuggestLabel != null) searchSuggestLabel.setVisibility(View.GONE);
+                return;
+            }
+            if (suggestQuery == null || !suggestQuery.equals(searchInput.getText().toString())) {
+                searchSuggestList.setVisibility(View.GONE);
+                searchSuggestLabel.setVisibility(View.GONE);
+                return;
+            }
+            ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, items);
+            searchSuggestList.setAdapter(ad);
+            searchSuggestList.setVisibility(View.VISIBLE);
+            searchSuggestLabel.setVisibility(View.VISIBLE);
+            searchSuggestList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+                @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                    closeSearchScreen();
+                    navigate(items.get(pos));
+                    hideKeyboard();
+                }
+            });
+            return;
+        }
+        // Classic: giu nguyen hanh vi cu (dropdown tren WebView).
         // Bug #2: chi hien khi nguoi dung dang go that (address bar focus) va query
         // van khop chu hien tai — ket qua cua query cu (race) hoac do setText() tu
         // code kich hoat deu bi chan, khong de len WebView nua.
@@ -1077,6 +1515,8 @@ public class MainActivity extends Activity {
         final Tab t = cur();
         switch (id) {
             case M_NEW_TAB: newTab(null, true); goHome(); return true;
+            case M_HOME: goHome(); return true; // 1.0.4: o Trang chu cua menu sheet
+            case M_CLEAR_DATA: clearBrowsingData(); return true; // 1.0.4: hang Xoa du lieu cua menu sheet
             case M_INCOGNITO:
                 // 1.0.3 (bug #114): dang o an danh ma mo them IncognitoActivity
                 // nua se tao them 1 cua so an danh rieng (tab rieng, stack Back
@@ -1166,19 +1606,166 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    // ================= Chuyen tab =================
-    private void showTabSwitcher() {
-        final AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle(R.string.tabs_title)
-                .setPositiveButton(R.string.new_tab, new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { newTab(null, true); goHome(); }
+    // 1.0.4: xoa du lieu duyet web — lich su (Db) + cookie + cache + bo nho
+    // web. Chi dung API san co (Db.clearHistory, CookieManager, WebView);
+    // an danh khong co lich su luu nen chi xoa cookie/cache cua phien.
+    private void clearBrowsingData() {
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.clear_data_q)
+                .setPositiveButton(R.string.clear_data, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (!isIncognito() && db != null) {
+                            new Thread(new Runnable() {
+                                @Override public void run() { db.clearHistory(); }
+                            }).start();
+                        }
+                        try { CookieManager.getInstance().removeAllCookies(null); } catch (Exception ignored) {}
+                        try { CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+                        try { android.webkit.WebStorage.getInstance().deleteAllData(); } catch (Exception ignored) {}
+                        for (Tab tb : tabs) {
+                            try { tb.wv.clearCache(true); } catch (Exception ignored) {}
+                            try { tb.wv.clearHistory(); } catch (Exception ignored) {}
+                        }
+                        Toast.makeText(MainActivity.this, R.string.clear_data_done, Toast.LENGTH_SHORT).show();
+                    }
                 })
-                .setNegativeButton(R.string.close, null)
-                .create();
-        ListView lv = new ListView(this);
-        // 1.0.2: the tab dang card bo goc — tat divider mac dinh cho gon.
-        lv.setDivider(null);
-        lv.setDividerHeight(0);
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    // ================= Chuyen tab =================
+    // 1.0.4: man chuyen tab moi — deck xep bai (mac dinh) hoac luoi 2 cot
+    // (theo ui_tab_style). Dialog toan man hinh, tieu de "Tab dang mo (N)".
+    private void showTabSwitcher() {
+        final Dialog dlg = new Dialog(this);
+        dlg.setContentView(R.layout.tab_switcher);
+        if (dlg.getWindow() != null) {
+            dlg.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            dlg.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(themeBgColor()));
+        }
+        tabSwitcherDialog = dlg;
+        final TextView title = dlg.findViewById(R.id.ts_title);
+        title.setTextColor(themeTextColor());
+        Button closeAll = dlg.findViewById(R.id.ts_close_all);
+        closeAll.setTextColor(accentColor());
+        closeAll.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                while (tabs.size() > 1) closeTab(tabs.size() - 1);
+                closeTab(0); // 1 tab: goHome() thay vi dong (bug #34)
+                dlg.dismiss();
+            }
+        });
+        final ScrollView deckScroll = dlg.findViewById(R.id.ts_deck_scroll);
+        final LinearLayout deck = dlg.findViewById(R.id.ts_deck);
+        final android.widget.GridView grid = dlg.findViewById(R.id.ts_grid);
+        final List<Tab> deckOrder = new ArrayList<>(tabs); // thu tu deck rieng, khong xao tab that
+        final Runnable rebuild = new Runnable() {
+            @Override public void run() {
+                title.setText(getString(R.string.tabs_open, tabs.size()));
+                if (prefTabStyle() == 0) {
+                    deckScroll.setVisibility(View.VISIBLE);
+                    grid.setVisibility(View.GONE);
+                    buildDeck(dlg, deck, deckOrder);
+                } else {
+                    deckScroll.setVisibility(View.GONE);
+                    grid.setVisibility(View.VISIBLE);
+                    buildGridList(dlg, grid);
+                }
+            }
+        };
+        ImageButton styleBtn = dlg.findViewById(R.id.ts_style);
+        styleBtn.setColorFilter(themeTextColor());
+        styleBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs.edit().putInt("ui_tab_style", prefTabStyle() == 0 ? 1 : 0).apply();
+                rebuild.run();
+            }
+        });
+        Button newTabBtn = dlg.findViewById(R.id.ts_new_tab);
+        newTabBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { newTab(null, true); goHome(); dlg.dismiss(); }
+        });
+        dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface d) { tabSwitcherDialog = null; }
+        });
+        rebuild.run();
+        dlg.show();
+    }
+
+    // Deck xep bai: the xep chong (le am tren), the sau nho hon + mo hon
+    // (pho canh gia, khong dung 3D that). Bam mo tab, X dong tab, vuot len
+    // dong tab, vuot ngang dua the xuong cuoi deck.
+    private void buildDeck(final Dialog dlg, final LinearLayout deck, final List<Tab> deckOrder) {
+        deck.removeAllViews();
+        final float d = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < deckOrder.size(); i++) {
+            final Tab tb = deckOrder.get(i);
+            final View card = getLayoutInflater().inflate(R.layout.item_tab_card, deck, false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) lp.topMargin = (int) (-140 * d);
+            card.setLayoutParams(lp);
+            int level = Math.min(i, 3);
+            float scale = 1f - 0.08f * level;
+            card.setScaleX(scale);
+            card.setScaleY(scale);
+            card.setAlpha(1f - 0.15f * level);
+            card.setBackground(roundedBg(isLightTheme() ? 0xFFFFFFFF : 0xFF1B2A45, 12f));
+            ImageView thumb = card.findViewById(R.id.card_thumb);
+            if (tb.thumb == null) tb.thumb = captureThumb(tb.wv);
+            thumb.setImageBitmap(tb.thumb);
+            TextView title = card.findViewById(R.id.card_title);
+            title.setText(tb.title == null || tb.title.isEmpty() ? tb.url : tb.title);
+            title.setTextColor(themeTextColor());
+            TextView url = card.findViewById(R.id.card_url);
+            url.setText(tb.url == null ? "" : tb.url);
+            url.setTextColor(themeHintColor());
+            if (isIncognito()) card.findViewById(R.id.card_incognito).setVisibility(View.VISIBLE);
+            card.findViewById(R.id.card_close).setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View vv) {
+                    int idx = tabs.indexOf(tb);
+                    if (idx >= 0) closeTab(idx);
+                    dlg.dismiss();
+                }
+            });
+            final GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onDown(MotionEvent e) { return true; }
+                @Override public boolean onSingleTapUp(MotionEvent e) {
+                    int idx = tabs.indexOf(tb);
+                    if (idx >= 0) switchTab(idx);
+                    dlg.dismiss();
+                    return true;
+                }
+                @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                    int idx = tabs.indexOf(tb);
+                    if (idx < 0) return false;
+                    if (vy < -800 && Math.abs(vy) > Math.abs(vx)) {
+                        closeTab(idx);
+                        dlg.dismiss();
+                        return true;
+                    }
+                    if (Math.abs(vx) > 800 && Math.abs(vx) > Math.abs(vy)) {
+                        deckOrder.remove(tb);
+                        deckOrder.add(tb);
+                        buildDeck(dlg, deck, deckOrder);
+                        return true;
+                    }
+                    return false;
+                }
+            });
+            card.setOnTouchListener(new View.OnTouchListener() {
+                @Override public boolean onTouch(View v, MotionEvent e) {
+                    if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                        v.getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    return gd.onTouchEvent(e);
+                }
+            });
+            deck.addView(card);
+        }
+    }
+
+    // Luoi 2 cot: dung lai adapter cu voi item_tab.xml (the card bo goc).
+    private void buildGridList(final Dialog dlg, android.widget.GridView gv) {
         final List<Tab> snapshot = new ArrayList<>(tabs);
         ArrayAdapter<Tab> ad = new ArrayAdapter<Tab>(this, R.layout.item_tab, snapshot) {
             @Override
@@ -1206,16 +1793,213 @@ public class MainActivity extends Activity {
                 return v;
             }
         };
-        lv.setAdapter(ad);
-        lv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+        gv.setAdapter(ad);
+        gv.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
                 int idx = tabs.indexOf(snapshot.get(pos));
                 if (idx >= 0) switchTab(idx);
                 dlg.dismiss();
             }
         });
-        dlg.setView(lv);
-        dlg.show();
+    }
+
+    // ================= 1.0.4: man tim kiem toan man hinh =================
+    private void openSearchScreen() {
+        if (searchScreenView == null) return;
+        // 1.0.3 (bug #117/118): an danh khong dung lich su/goi y luu tru.
+        if (isIncognito()) {
+            if (searchHistoryList != null) searchHistoryList.setVisibility(View.GONE);
+            if (searchHistoryLabel != null) searchHistoryLabel.setVisibility(View.GONE);
+            if (searchSuggestList != null) searchSuggestList.setVisibility(View.GONE);
+            if (searchSuggestLabel != null) searchSuggestLabel.setVisibility(View.GONE);
+        } else {
+            loadRecentHistory();
+        }
+        fillQuickBookmarks();
+        if (searchInput != null) {
+            Tab t = cur();
+            String cur = (t != null && t.url != null && !t.url.startsWith("about:")) ? t.url : "";
+            searchInput.setText(cur);
+            searchInput.requestFocus();
+            searchInput.selectAll();
+        }
+        searchScreenView.setVisibility(View.VISIBLE);
+        if (prefAnim()) {
+            searchScreenView.setTranslationY(200);
+            searchScreenView.animate().translationY(0).setDuration(200).start();
+        }
+        if (searchInput != null) {
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private void closeSearchScreen() {
+        if (searchScreenView == null) return;
+        searchScreenView.setVisibility(View.GONE);
+        if (searchSuggestList != null) searchSuggestList.setVisibility(View.GONE);
+        if (searchSuggestLabel != null) searchSuggestLabel.setVisibility(View.GONE);
+        hideKeyboard();
+    }
+
+    // Lich su gan day (5 muc) — khong goi o an danh.
+    private void loadRecentHistory() {
+        if (searchHistoryList == null || db == null) return;
+        final List<Db.Row> rows = db.listHistory();
+        final List<Db.Row> top = rows.size() > 5 ? rows.subList(0, 5) : rows;
+        ArrayAdapter<Db.Row> ad = new ArrayAdapter<Db.Row>(this, android.R.layout.simple_list_item_1, top) {
+            @Override public View getView(int pos, View cv, ViewGroup parent) {
+                TextView tv = (TextView) super.getView(pos, cv, parent);
+                Db.Row r = top.get(pos);
+                tv.setText(r.title == null || r.title.isEmpty() ? r.url : r.title);
+                tv.setTextColor(themeTextColor());
+                return tv;
+            }
+        };
+        searchHistoryList.setAdapter(ad);
+        searchHistoryList.setVisibility(top.isEmpty() ? View.GONE : View.VISIBLE);
+        if (searchHistoryLabel != null) searchHistoryLabel.setVisibility(top.isEmpty() ? View.GONE : View.VISIBLE);
+        searchHistoryList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(AdapterView<?> p, View v, int pos, long id) {
+                closeSearchScreen();
+                navigate(top.get(pos).url);
+            }
+        });
+    }
+
+    // Nut nhanh: Google (co san trong layout) + bookmark hang dau (toi da 4).
+    private void fillQuickBookmarks() {
+        if (searchQuickRow == null) return;
+        final float d = getResources().getDisplayMetrics().density;
+        // Xoa cac nut bookmark cu, giu nut Google (nut dau tien).
+        while (searchQuickRow.getChildCount() > 1) searchQuickRow.removeViewAt(1);
+        if (isIncognito() || db == null) return;
+        List<Db.Row> rows = db.listBookmarks();
+        int n = Math.min(rows.size(), 4);
+        for (int i = 0; i < n; i++) {
+            final Db.Row r = rows.get(i);
+            Button b = new Button(this);
+            b.setText(r.title == null || r.title.isEmpty() ? r.url : r.title);
+            b.setTextSize(15f);
+            b.setTextColor(themeTextColor());
+            GradientDrawable bg = roundedBg(isLightTheme() ? 0xFFFFFFFF : 0xFF1B2A45, 26f);
+            bg.setStroke((int) (1 * d), 0x40C6A15B);
+            b.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, (int) (52 * d));
+            lp.setMargins((int) (8 * d), 0, 0, 0);
+            b.setLayoutParams(lp);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    closeSearchScreen();
+                    navigate(r.url);
+                }
+            });
+            searchQuickRow.addView(b);
+        }
+    }
+
+    // ================= 1.0.4: menu sheet =================
+    private void openMenuSheet() {
+        if (menuSheetView == null) return;
+        Tab t = cur();
+        // Hang URL pill: bam de sao chep link sach.
+        TextView urlTv = menuSheetView.findViewById(R.id.sheet_url);
+        if (urlTv != null) {
+            urlTv.setText(t != null && t.url != null ? t.url : "");
+            urlTv.setTextColor(themeTextColor());
+            urlTv.setBackground(roundedBg(isLightTheme() ? 0xFFEFEAE0 : 0xFF1B2A45, 24f));
+            urlTv.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { copyCleanLink(); }
+            });
+        }
+        // 4 o lon: Trang chu · Tim trong trang · Chia se · Dich trang.
+        setupTile(R.id.tile_home, M_HOME);
+        setupTile(R.id.tile_find, M_FIND);
+        setupTile(R.id.tile_share, M_SHARE);
+        setupTile(R.id.tile_translate, M_TRANSLATE);
+        // Cac hang menu (dung lai onMenuAction — khong trung lap logic).
+        LinearLayout rows = menuSheetView.findViewById(R.id.sheet_rows);
+        rows.removeAllViews();
+        addSheetRow(rows, R.drawable.ic_history, R.string.menu_history, M_HISTORY, false, false);
+        addSheetRow(rows, R.drawable.ic_star, R.string.menu_bookmarks, M_BOOKMARKS, false, false);
+        addSheetRow(rows, R.drawable.ic_download, R.string.menu_downloads, M_DOWNLOADS, false, false);
+        addSheetRow(rows, R.drawable.ic_incognito, R.string.menu_incognito, M_INCOGNITO, false, false);
+        addSheetRow(rows, R.drawable.ic_desktop, t != null && t.desktop ? R.string.desktop_off : R.string.desktop_on, M_DESKTOP, t != null && t.desktop, false);
+        addSheetRow(rows, R.drawable.ic_reader, R.string.menu_reader, M_READER, false, false);
+        addSheetRow(rows, R.drawable.ic_script, R.string.menu_userscripts, M_USERSCRIPTS, false, false);
+        addSheetRow(rows, R.drawable.ic_password, R.string.menu_passwords, M_PASSWORDS, false, false);
+        addSheetRow(rows, R.drawable.ic_settings, R.string.menu_settings, M_SETTINGS, false, false);
+        addSheetRow(rows, R.drawable.ic_about, R.string.menu_about, M_ABOUT, false, false);
+        addSheetRow(rows, R.drawable.ic_clear, R.string.clear_data, M_CLEAR_DATA, false, true);
+        TextView footer = menuSheetView.findViewById(R.id.sheet_footer);
+        if (footer != null) footer.setTextColor(themeHintColor());
+        menuSheetView.setVisibility(View.VISIBLE);
+        if (prefAnim()) {
+            View body = menuSheetView.findViewById(R.id.sheet_body);
+            if (body != null) {
+                body.setTranslationY(300);
+                body.animate().translationY(0).setDuration(200).start();
+            }
+        }
+    }
+
+    private void closeMenuSheet() {
+        if (menuSheetView == null) return;
+        menuSheetView.setVisibility(View.GONE);
+    }
+
+    private void setupTile(int tileId, final int action) {
+        View tile = menuSheetView.findViewById(tileId);
+        if (tile == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setCornerRadius(shapeRadiusDp(16f) * d);
+        g.setColor(isLightTheme() ? 0xFFFFFFFF : 0xFF1B2A45);
+        tile.setBackground(g);
+        if (tile instanceof LinearLayout) {
+            LinearLayout ll = (LinearLayout) tile;
+            for (int i = 0; i < ll.getChildCount(); i++) {
+                View c = ll.getChildAt(i);
+                if (c instanceof ImageView) ((ImageView) c).setColorFilter(accentColor());
+                else if (c instanceof TextView) {
+                    ((TextView) c).setTextColor(themeTextColor());
+                    ((TextView) c).setTextSize(12f * prefFontScale());
+                }
+            }
+        }
+        tile.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeMenuSheet(); onMenuAction(action); }
+        });
+    }
+
+    private void addSheetRow(LinearLayout parent, int iconRes, int labelRes, final int action, boolean checked, boolean danger) {
+        final float d = getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (52 * d)));
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(iconRes);
+        iv.setColorFilter(danger ? 0xFFD64545 : themeTextColor());
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams((int) (24 * d), (int) (24 * d));
+        ip.setMargins(0, 0, (int) (12 * d), 0);
+        row.addView(iv, ip);
+        TextView tv = new TextView(this);
+        tv.setText(labelRes);
+        tv.setTextSize(15f * prefFontScale());
+        tv.setTextColor(danger ? 0xFFD64545 : themeTextColor());
+        row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (checked) {
+            View dot = new View(this);
+            dot.setBackgroundResource(R.drawable.bg_dot_gold);
+            row.addView(dot, new LinearLayout.LayoutParams((int) (8 * d), (int) (8 * d)));
+        }
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeMenuSheet(); onMenuAction(action); }
+        });
+        parent.addView(row);
     }
 
     private Bitmap captureThumb(WebView wv) {
@@ -1824,6 +2608,130 @@ public class MainActivity extends Activity {
                                 }).show();
                     }
                 });
+        // 1.0.4: muc Giao dien — 8 tuy chinh moi (dac ta §6). Kieu thanh /
+        // vi tri dia chi / kieu nut doi layout -> recreate (nhu theme/accent);
+        // kieu tab / co chu / nen trang chu / hieu ung / mat do ap ngay.
+        TextView uiTitle = new TextView(this);
+        uiTitle.setText("\n" + getString(R.string.ui_section));
+        uiTitle.setTextSize(16);
+        lay.addView(uiTitle);
+        final String[] barStyles = {getString(R.string.ui_bar_dock), getString(R.string.ui_bar_classic)};
+        addSettingButton(lay, getString(R.string.ui_bar_style) + ": " + barStyles[prefBarStyle()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(R.string.ui_bar_style)
+                                .setSingleChoiceItems(barStyles, prefBarStyle(), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        prefs.edit().putInt("ui_bar_style", which).apply();
+                                        d.dismiss();
+                                        applyThemeChange();
+                                    }
+                                }).show();
+                    }
+                });
+        final String[] addrPos = {getString(R.string.ui_address_bottom), getString(R.string.ui_address_top)};
+        addSettingButton(lay, getString(R.string.ui_address_pos) + ": " + addrPos[prefAddressPos()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(R.string.ui_address_pos)
+                                .setSingleChoiceItems(addrPos, prefAddressPos(), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        prefs.edit().putInt("ui_address_pos", which).apply();
+                                        d.dismiss();
+                                        applyThemeChange();
+                                    }
+                                }).show();
+                    }
+                });
+        final String[] shapes = {getString(R.string.ui_shape_pill), getString(R.string.ui_shape_rounded), getString(R.string.ui_shape_square)};
+        addSettingButton(lay, getString(R.string.ui_button_shape) + ": " + shapes[prefButtonShape()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(R.string.ui_button_shape)
+                                .setSingleChoiceItems(shapes, prefButtonShape(), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        prefs.edit().putInt("ui_button_shape", which).apply();
+                                        d.dismiss();
+                                        applyThemeChange();
+                                    }
+                                }).show();
+                    }
+                });
+        final String[] tabStyles = {getString(R.string.ui_tab_deck), getString(R.string.ui_tab_grid)};
+        addSettingButton(lay, getString(R.string.ui_tab_style) + ": " + tabStyles[prefTabStyle()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(R.string.ui_tab_style)
+                                .setSingleChoiceItems(tabStyles, prefTabStyle(), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        prefs.edit().putInt("ui_tab_style", which).apply();
+                                        d.dismiss();
+                                        if (settingsDialog != null) settingsDialog.dismiss();
+                                        showSettings();
+                                    }
+                                }).show();
+                    }
+                });
+        final String[] fontScales = {getString(R.string.ui_font_small), getString(R.string.ui_font_normal), getString(R.string.ui_font_large)};
+        final float[] fontScaleVals = {0.85f, 1.0f, 1.15f};
+        int curFont = prefFontScale() <= 0.9f ? 0 : prefFontScale() >= 1.1f ? 2 : 1;
+        addSettingButton(lay, getString(R.string.ui_font_scale) + ": " + fontScales[curFont],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int cur = prefFontScale() <= 0.9f ? 0 : prefFontScale() >= 1.1f ? 2 : 1;
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(R.string.ui_font_scale)
+                                .setSingleChoiceItems(fontScales, cur, new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        prefs.edit().putFloat("ui_font_scale", fontScaleVals[which]).apply();
+                                        d.dismiss();
+                                        applyUiPrefs();
+                                        if (settingsDialog != null) settingsDialog.dismiss();
+                                        showSettings();
+                                    }
+                                }).show();
+                    }
+                });
+        final String[] homeBgs = {getString(R.string.ui_home_gradient), getString(R.string.ui_home_navy), getString(R.string.ui_home_ivory)};
+        addSettingButton(lay, getString(R.string.ui_home_bg) + ": " + homeBgs[prefHomeBg()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(R.string.ui_home_bg)
+                                .setSingleChoiceItems(homeBgs, prefHomeBg(), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        prefs.edit().putInt("ui_home_bg", which).apply();
+                                        d.dismiss();
+                                        Tab t = cur();
+                                        if (t != null && "about:home".equals(t.url)) loadInTab(t, "about:home");
+                                        if (settingsDialog != null) settingsDialog.dismiss();
+                                        showSettings();
+                                    }
+                                }).show();
+                    }
+                });
+        addSettingCheck(lay, R.string.ui_anim, "ui_anim", prefAnim(), null);
+        final String[] densities = {getString(R.string.ui_density_compact), getString(R.string.ui_density_comfort)};
+        addSettingButton(lay, getString(R.string.ui_density) + ": " + densities[prefDensity()],
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        new AlertDialog.Builder(MainActivity.this)
+                                .setTitle(R.string.ui_density)
+                                .setSingleChoiceItems(densities, prefDensity(), new DialogInterface.OnClickListener() {
+                                    @Override public void onClick(DialogInterface d, int which) {
+                                        prefs.edit().putInt("ui_density", which).apply();
+                                        d.dismiss();
+                                        applyUiPrefs();
+                                        if (settingsDialog != null) settingsDialog.dismiss();
+                                        showSettings();
+                                    }
+                                }).show();
+                    }
+                });
         addSettingButton(lay, getString(R.string.homepage) + ": " + (prefHome().isEmpty() ? "Google" : prefHome()),
                 new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -1904,6 +2812,7 @@ public class MainActivity extends Activity {
                 progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor()));
             }
             applyAddressBarBg(addressBar.hasFocus());
+            applyUiPrefs(); // 1.0.4: mau dock/sheet theo theme moi
         } else {
             recreate();
         }
@@ -2047,8 +2956,10 @@ public class MainActivity extends Activity {
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         int vis = isInPictureInPictureMode ? View.GONE : View.VISIBLE;
-        toolbarTop.setVisibility(vis);
-        toolbarBottom.setVisibility(vis);
+        // 1.0.4: toolbar/dock co the null tuy layout (dock vs Classic).
+        if (toolbarTop != null) toolbarTop.setVisibility(vis);
+        if (toolbarBottom != null) toolbarBottom.setVisibility(vis);
+        if (dockView != null) dockView.setVisibility(vis);
         if (isInPictureInPictureMode) progressBar.setVisibility(View.GONE);
     }
 
@@ -2056,7 +2967,7 @@ public class MainActivity extends Activity {
     // 1.0.3: viet lai luong cap nhat theo dung yeu cau VXNQR — truoc day chi
     // kiem tra roi bao "Co ban moi" (khong tai, khong cai), lai so sanh bang
     // equals chuoi tag nen "1.0.10" < "1.0.3" theo thu tu chuoi. Gio: lay
-    // release moi nhat cua dung repo LongBuSa/NovaBrowser, so sanh version
+    // release moi nhat cua dung repo LongBuSa/Nova-Browser, so sanh version
     // theo tung so, neu co ban moi thi tai file APK asset bang DownloadManager
     // roi mo trinh cai dat Android (ACTION_INSTALL_PACKAGE, can quyen
     // REQUEST_INSTALL_PACKAGES + nguoi dung bat "cai app khong ro nguon").
@@ -2273,6 +3184,7 @@ public class MainActivity extends Activity {
         super.onResume();
         Tab t = cur();
         if (t != null) t.wv.onResume();
+        applyUiPrefs(); // 1.0.4: dong bo tuy chinh giao dien khi quay lai app
         // 1.0.2 (bug #86): file .user.js moi them/xoa khi app dang chay (qua SAF
         // import hoac file manager) duoc nap lai khi quay lai app.
         try {
@@ -2317,6 +3229,19 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        // 1.0.4: dong lop phu truoc — man tim kiem, menu sheet, man chuyen tab.
+        if (searchScreenView != null && searchScreenView.getVisibility() == View.VISIBLE) {
+            closeSearchScreen();
+            return;
+        }
+        if (menuSheetView != null && menuSheetView.getVisibility() == View.VISIBLE) {
+            closeMenuSheet();
+            return;
+        }
+        if (tabSwitcherDialog != null && tabSwitcherDialog.isShowing()) {
+            tabSwitcherDialog.dismiss();
+            return;
+        }
         // Bug #13 (v1.0.0): bam Back khi dropdown goi y dang mo thi WebView goBack
         // thay vi dong dropdown. Dong dropdown truoc.
         if (suggestList.getVisibility() == View.VISIBLE) {
